@@ -44,7 +44,7 @@ N_OTHER = (3, 4)  # how many other ambiguous words, each with its own cue, share
 D = 16  # embedding dims: 8 words x 2 senses do not fit in 8 (notes/stage0.md)
 
 
-def generate(n: int, rng: np.random.Generator) -> Batch:
+def generate(n: int, rng: np.random.Generator, payload: bool = False) -> Batch:
     length = SPEC.shape[0]
     ids = _fill_ids[rng.integers(0, _fill_ids.size, (n, length))]
     target = np.zeros(n, dtype=np.int64)
@@ -59,7 +59,7 @@ def generate(n: int, rng: np.random.Generator) -> Batch:
             ids[i, slots[2 * j + 1]] = _cue_ids[a, sense, rng.integers(3)]
             if j == 0:
                 target[i], label[i] = slots[0], sense
-    return Batch(feats=ids.astype(np.int64), target=target, label=label)
+    return Batch(feats=ids.astype(np.int64), target=target, label=label, extra={"ids": ids.astype(np.int64)})
 
 
 def background_corpus(n: int, rng: np.random.Generator) -> list[np.ndarray]:

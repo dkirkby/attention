@@ -54,7 +54,7 @@ def features(wave: np.ndarray) -> np.ndarray:
     return np.concatenate([np.log(1e-3 + spec), np.log(1e-3 + rms)], -1).astype(np.float32)
 
 
-def generate(n: int, rng: np.random.Generator) -> Batch:
+def generate(n: int, rng: np.random.Generator, payload: bool = False) -> Batch:
     waves = rng.normal(0.0, NOISE, (n, N_FRAMES * FRAME))
     target = np.zeros(n, dtype=np.int64)
     label = np.zeros(n, dtype=np.int64)
@@ -76,4 +76,5 @@ def generate(n: int, rng: np.random.Generator) -> Batch:
         t0, w = ok[rng.integers(len(ok))]
         target[i] = int(t0 * SR) // FRAME
         label[i] = w
-    return Batch(feats=features(waves), target=target, label=label, extra={"heart_rate": hr})
+    extra = {"heart_rate": hr, **({"wave": waves.astype(np.float32)} if payload else {})}
+    return Batch(feats=features(waves), target=target, label=label, extra=extra)

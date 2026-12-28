@@ -46,7 +46,8 @@ def _gaussians(flux, cxx, cxy, cyy):
     return flux[:, None, None] / (2 * np.pi * np.sqrt(det))[:, None, None] * np.exp(-0.5 * q)
 
 
-def generate(n: int, rng: np.random.Generator) -> Batch:
+def generate(n: int, rng: np.random.Generator, payload: bool = False) -> Batch:
+    """payload: keep the raw pixels (always kept here; they are small)."""
     rows, cols = SPEC.shape
     ntok = rows * cols
     seeing = rng.uniform(*SEEING, n)

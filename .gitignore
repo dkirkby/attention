@@ -1,7 +1,9 @@
 .venv/
-data/
+/data/
 __pycache__/
 .pytest_cache/
 .DS_Store
 node_modules/
 dist/
+# design mockups, kept locally only
+screenshot*.jpeg

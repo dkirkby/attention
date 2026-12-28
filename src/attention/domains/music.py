@@ -53,7 +53,7 @@ def features(notes: np.ndarray) -> np.ndarray:
     return np.concatenate([chroma, energy[..., None]], -1).astype(np.float32)
 
 
-def generate(n: int, rng: np.random.Generator) -> Batch:
+def generate(n: int, rng: np.random.Generator, payload: bool = False) -> Batch:
     p = rng.integers(0, 12, n)  # target pitch class
     label = rng.integers(0, 2, n)  # 0: key of P (resolution), 1: P is the dominant (tension)
     target = rng.integers(0, N_NOTES, n)
@@ -66,4 +66,7 @@ def generate(n: int, rng: np.random.Generator) -> Batch:
     midi = 60 + pcs
     amp = rng.uniform(0.5, 0.7, (n, N_NOTES))
     notes = tone(midi, amp) + rng.normal(0.0, NOISE, (n, N_NOTES, SLOT))
-    return Batch(feats=features(notes), target=target, label=label, extra={"pc": pcs, "decisive": decisive})
+    extra = {"pc": pcs, "decisive": decisive}
+    if payload:
+        extra["wave"] = notes.reshape(n, -1).astype(np.float32)
+    return Batch(feats=features(notes), target=target, label=label, extra=extra)

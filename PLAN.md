@@ -242,7 +242,9 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
 - **2. Scale ($\div\sqrt{d_k}$):** the trained model's scaling (at $d_k = 2$ it barely
   matters — say so), and a **scaling stress test** clearly labeled *random vectors, not the
   trained model*: a $d_k$ slider (2 to 512, log stops) and a "scale on" toggle, showing the
-  softmax saturate when scaling is off at large $d_k$. Seeded PRNG.
+  softmax saturate when scaling is off at large $d_k$. Seeded PRNG; it plots the median
+  top weight and mean entropy over 64 draws, since a single draw misleads about a third
+  of the time at $d_k = 512$.
 - **3. Normalize (softmax):** probability bars summing to 1. Dragging one raw score
   redistributes the others; the override flows into stage 4 and resets on a token or
   domain change.
@@ -259,7 +261,7 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
   pre-trained, Load random, Restore. **Provenance** always shown ("Pre-trained", "Random,
   seed N", "Modified from …"), as in `../nnintro`. A **Step** button takes one full-batch
   gradient step on $W_Q, W_K, W_V$ (readout held fixed) on the step batch, with a
-  three-stop learning rate; the batch loss before and after is shown as numbers, not a
+  three-stop learning rate (0.03, 0.1, 0.3; chosen from random W, where a step matters); the batch loss before and after is shown as numbers, not a
   curve.
 - **Transformation** (center): $X W_Q \to Q$, $X W_K \to K$, $X W_V \to V$ updating
   live, above the Q/K plane (exact at $d_k = 2$), where points move as the weights change.
@@ -355,9 +357,9 @@ Commits only when the user asks.
 - **Stage 0 — domain check (Python only). Done.** Four candidate generators, the four
   modes, `attention gate`; music, astro and text chosen, $d$ settled, position dims
   dropped (`notes/stage0.md`).
-- **Stage 1 — pipeline and snapshot.** Final training, random $W$, `export`, `publish`,
-  `verify`. Browser `model/` (forward pass, the four modes, the break toggles, the
-  gradient) checked against the golden fixtures.
+- **Stage 1 — pipeline and snapshot. Done.** Final training, random $W$, `export`,
+  `publish`, `verify`. Browser `model/` (forward pass, the four modes, the break toggles,
+  the gradient) checked against the golden fixtures (`notes/stage1.md`).
 - **Stage 2 — shell.** Tabs, domain selector, shared state and URL hash, themes, palette
   validation, token views with audio playback, $X$ bars, the collapse animation.
 - **Stage 3 — Act 1.**
@@ -382,8 +384,9 @@ Commits only when the user asks.
     independent check;
   - a step strictly lowers the batch loss at the smallest learning rate and never
     changes $X$;
-  - the scaling stress test at $d_k = 512$ with scaling off gives a near-one-hot softmax,
-    and with scaling on keeps entropy high;
+  - the scaling stress test, over 64 draws: at $d_k = 512$ with scaling off the median
+    top weight exceeds 0.99, entropy falls steadily with $d_k$, and with scaling on mean
+    entropy stays high at every $d_k$ (one draw is not enough; `notes/stage1.md`);
   - Next example changes $X, Q, K, V, \alpha$ and leaves $W$ deep-equal;
   - Shuffle permutes $\alpha$ and $Z$ exactly and leaves the target's prediction
     unchanged;
@@ -433,6 +436,6 @@ The implementation departs from them deliberately:
 
 ## 11. Still to settle
 
-- The learning-rate stops for Step.
-- The snapshot's total size, with music at 8 kHz.
 - A readable display order for the text domain's bag-of-words sentences.
+- Step from pre-trained W changes nothing visible in audio and text (loss ≈ 0): Act 3
+  should invite starting from random or edited W.
