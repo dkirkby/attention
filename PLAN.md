@@ -1,169 +1,424 @@
-# Implementation Plan: Attention Unlocked (Interactive Explorable Explanation)
+# Attention Explorer — Implementation Plan
 
-## 1. Background & Project Objectives
+An interactive browser explorer for **self-attention**, for UCI's *Neural Networks and
+Deep Learning* course (Unit 4, Lectures 13 "Why Attention?" and 14 "Self-Attention From
+Scratch"). Sibling course tools — `../nnintro`, `../data-model-loss`, `../infoplane`,
+`../mutual`, `../cnndemo` — set the conventions this one follows; where this plan is
+silent, do what they do.
 
-**Attention Unlocked** is an interactive, client-side web application designed as an explorable explanation of the self-attention mechanism. Unlike traditional tutorials that rely exclusively on Natural Language Processing (NLP), this application makes **modality-independence** its core structural mechanic—demonstrating that once any data stream is tokenized and embedded into vectors $X \in \mathbb{R}^{n \times d}$, attention operates identically across domains.
-
-### Learning Objectives
-By the end of the interactive experience, a learner must be able to explain:
-1. **What problem attention solves:** Why isolated tokens are ambiguous, why fixed locality/uniform averaging drowns out signal, and how dynamic, content-based routing solves long-range context gathering.
-2. **How attention is formulated mathematically:** The role of every term in $\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V$.
-3. **What the learnable parameters are:** The distinction between *static learned parameters* ($W_Q, W_K, W_V$ stored on disk) and *dynamic activations* ($Q, K, V$, and attention weights $\alpha$ recomputed per input).
-
-### Visual References
-Design and layout targets are defined by the provided UI mockups:
-* `screenshot1.jpeg` — **Act 1:** Persistent header, Domain-Agnostic Token Stream Selector, Token Grid, Context Blindness Simulator, and Live Classifier output.
-* `screenshot2.jpeg` — **Act 2:** Interactive color-coded equation banner and 4-stage horizontal mathematical pipeline ($QK^T$, $\div \sqrt{d_k}$, $\text{softmax}$, $\times V$).
-* `screenshot3.jpeg` — **Act 3:** Editable $W_Q, W_K, W_V$ weight matrices, SGD training loop with loss curve, $X \cdot W \to Q, K, V$ transformation view, 2D latent projection plot, and Input Swap Proof panel.
+The central idea is **modality independence**: once any data stream is tokenized and
+embedded as $X \in \mathbb{R}^{n \times d}$, attention operates identically on it. The
+explorer shows the same equation, the same code and the same views working on audio, an
+image and text.
 
 ---
 
-## 2. Technical Architecture & Design System
+## 1. Purpose and boundaries
 
-### Recommended Tech Stack
-* **Framework:** React 18+ with TypeScript and Vite (fast builds, strict typing for matrix dimensions).
-* **Styling:** Tailwind CSS (dark-mode-first palette matching `screenshot1/2/3.jpeg`).
-* **Math Rendering:** KaTeX (for crisp, fast LaTeX rendering with custom span hooks for bidirectional hover-linking).
-* **Visualization:** Custom inline SVG / HTML5 Canvas for 2D vector compasses, attention arcs, and loss curves (avoids heavy charting library overhead and guarantees 60 FPS interactivity).
-* **Testing:** Vitest (unit/math tests), React Testing Library (component tests), and Playwright (E2E & visual regression).
+### Learning outcomes
 
-### Strict Semantic Color System
-Maintain identical color mappings across prose, equations, matrices, and charts:
-* **Input Tokens ($X$):** Neutral Slate (`#64748B` / `#94A3B8`)
-* **Queries ($Q, W_Q$):** Coral / Orange (`#F97316` / `#EF4444`)
-* **Keys ($K, W_K$):** Teal / Cyan (`#14B8A6` / `#10B981`)
-* **Values ($V, W_V$):** Amber / Gold (`#F59E0B` / `#EAB308`)
-* **Attention Weights ($\alpha$) & Softmax:** Deep Indigo / Violet (`#6366F1` / `#8B5CF6`)
+By the end, a student can explain:
 
-### Core Directory Structure
+1. **What problem attention solves.** A token alone is ambiguous; a uniform average
+   drowns the relevant context in irrelevant tokens; a fixed local window cannot reach
+   context that is far away. Attention routes context by *content*, from anywhere.
+2. **How attention is computed.** The role of every term in
+   $\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V$,
+   and what breaks when a term is removed.
+3. **What is learned and what is computed.** $W_Q, W_K, W_V$ are *parameters*, fixed
+   after training and saved to disk; $Q, K, V$ and the attention weights $\alpha$ are
+   *activations*, recomputed for every input.
+
+### In scope
+
+- Three domains — audio (1D), image (2D), text — each with one classification task on a
+  target token, trained offline in PyTorch.
+- One attention head, with explicit position dimensions in $X$.
+- Three Acts, presented by the instructor, one per learning outcome.
+- Editing $W_Q, W_K, W_V$ by hand, and taking **one** gradient step at a time.
+
+### Out of scope, by decision
+
+- **Multi-head attention.** Left to the lecture and the Lecture 14 notebook.
+- **Training loops in the browser.** No "train N steps", no epoch counter, no loss
+  curve. One step is a thing a reader does once and looks at, like an edit (`../nnintro`'s
+  rule).
+- **Quizzes.** No Knowledge Check tab, sorter or synthesis card; exercises belong in the
+  lecture slides.
+- **Masking, causal attention, cross-attention, efficient attention** (Lecture 16), and
+  LLM internals.
+- **Downloaded data.** Every domain is generated by the pipeline. Real photos or
+  recordings would each need the user's approval first.
+
+### Principles
+
+- **Every number on screen is computed** — by the pipeline into the snapshot, or by the
+  browser from the snapshot. No scripted confidence figures.
+- **The instructor drives.** Nothing animates or advances unless clicked.
+- **Change one thing, see the consequence.** Every control recomputes the full trace
+  immediately.
+
+---
+
+## 2. Domains and the Stage 0 check
+
+Each domain is a sequence of $n$ tokens (8–16) with one **target token** whose class
+cannot be decided from the token alone, but can be from specific context elsewhere in the
+sequence. Each has a preferred candidate and a fallback; Stage 0 (§3.4) decides which
+ships.
+
+### Audio (1D, playable)
+
+- **Preferred: heartbeat.** A phonocardiogram-like clip; tokens are frames; the target is
+  an ambiguous beat (e.g. S1 vs S2, or normal vs premature). *Risk:* the rhythm is so
+  regular that a local window or a uniform average may do as well as attention.
+- **Fallback: musical tension and resolution.** Tokens are notes or chords; the target
+  note's function depends on the key, set by a few key-defining notes anywhere in the
+  phrase, among distractors. *Risk:* a uniform pitch-class average is close to classic
+  key-finding, so the key-defining notes must be sparse.
+- The pipeline writes each display example's waveform (mono, low sample rate, ~2 s); the
+  browser plays the whole clip or the selected token's frame alone with the Web Audio API,
+  so a student can *hear* the ambiguity.
+
+### Image (2D, viewable)
+
+- **Preferred: astronomical field of stars and galaxies.** A 32×32 field split into a
+  4×4 grid of 8×8 patches. The target patch holds a faint compact source: star or small
+  galaxy? The objects are physically uncorrelated, so the link is the **seeing**: the
+  point-spread function (PSF) is shared within an image and varies between images. The
+  target must attend to the *other stars*, wherever they are, to learn the PSF — as real
+  surveys do. Alone, the seeing is unknown; a uniform average is diluted by the galaxies;
+  a local window misses stars that are far away.
+- **Fallback: aerial/satellite scene**, generated procedurally: a gray patch is a road,
+  a roof or a parking lot depending on context. *Risk:* mostly local context.
+- The pipeline writes the pixel arrays; the browser draws them on a canvas with the patch
+  grid overlaid.
+
+### Text (synthetic)
+
+- A small vocabulary (~40 words) and template sentences of 8–12 tokens. The target is an
+  ambiguous word ("crane": bird or machine; "bank": river or money) whose sense is set by
+  one cue word anywhere in the sentence, among distractors. Embeddings are learned by the
+  pipeline, not taken from a real language model.
+- Kept because students study LLMs later in the course.
+
+---
+
+## 3. Model and pipeline
+
+### 3.1 Shared dimensions
+
+- $d \approx 8$, of which $p$ are **position dimensions** (fixed sinusoids: 1D index for
+  audio and text, row and column for the image). Stage 0 settles $d$ and $p$.
+- $d_k = d_v = 2$. The Q/K plane views are then **exact**, not projections, and each $W$
+  is an 8×2 grid a student can edit cell by cell. If a domain cannot pass Stage 0 at
+  $d_k = 2$, it may use a larger $d_k$, and its plane views are labeled as projections.
+
+### 3.2 One architecture, four kinds of context
+
+For target token $t$, every mode computes $z_t = \sum_j \alpha_{tj} V_j$ with
+$V = X W_V$, and a small readout MLP classifies $[x_t, z_t]$. The modes differ only in
+$\alpha$:
+
+1. **Alone:** $\alpha_t = $ one-hot at $t$.
+2. **Uniform average:** $\alpha_{tj} = 1/n$.
+3. **Local window:** learned weights per relative offset within a fixed neighborhood
+   (±1 in a sequence, 3×3 in the grid), normalized: a convolution, the realistic local
+   alternative.
+4. **Attention:** $\alpha_t = \text{softmax}(q_t K^T / \sqrt{d_k})$ with
+   $Q = X W_Q$, $K = X W_K$.
+
+Each mode is trained separately, with its own $W_V$ and readout, so Act 1 shows the best
+each mode can do.
+
+### 3.3 Training
+
+- Target-token cross-entropy, one objective per domain, the same task in Stage 0, Act 1
+  and Act 3.
+- The content embedding (the patch, frame or word embedding) is learned jointly, then
+  frozen: the browser receives $X$ directly.
+- The snapshot ships, per domain, a **pre-trained** $W_Q, W_K, W_V$ and readout, and a
+  **random** $W_Q, W_K, W_V$ (seed recorded; the readout is kept).
+- torch pinned at the lectures repo's version, as `../cnndemo` does. Seeding uses
+  `torch.random.fork_rng`, as `../ntk` and `../infoplane` do.
+
+### 3.4 Stage 0: is attention really needed?
+
+For each candidate, train all four modes over 3 seeds and report held-out test accuracy
+(mean and spread) and the chance level. **A candidate passes only if attention beats both
+the uniform average and the local window by at least 15 percentage points** (comparing
+means). Per domain, ship the preferred candidate if it passes, else the fallback. If
+neither passes, stop and report to the user rather than tuning until something passes.
+Any change made to a generator to sharpen the task is recorded with its reason.
+
+Stage 0 also records whether each domain needs its position dimensions (accuracy with
+them zeroed), and the final $d$ and $p$.
+
+Results go to `notes/stage0.json` (written by script) and `notes/stage0.md` (the
+reading of it).
+
+---
+
+## 4. The snapshot contract
+
+The pipeline and the browser communicate through one committed snapshot,
+`frontend/public/data/`, written only by `uv run attention publish` and never edited by
+hand. `README.md` documents its schema; changing it means changing both halves and the
+README. Outline:
+
+- **Manifest:** schema version, torch version, seeds, $d$, $p$, $d_k$, $d_v$, the
+  domains, and file hashes.
+- **Per domain:** id, display name, kind (audio, image, text), class names, chance level,
+  token layout ($n$; grid shape for the image), the Stage 0 accuracies, the local-window
+  definition.
+- **Display examples** (about 8 per domain): the raw payload (pixel array, waveform file,
+  or words), $X$ ($n \times d$), the target index and the true label.
+- **Parameters:** pre-trained and random $W_Q, W_K, W_V$; the readout for each mode; the
+  local-window offset weights.
+- **Step batch:** a fixed training batch ($X$, targets, labels) for the one-step gradient,
+  and the three learning-rate stops.
+- **Golden fixtures:** for every display example and every mode, the full trace
+  ($Q, K, V$, $S = QK^T$, $S/\sqrt{d_k}$, $\alpha$, $Z$, logits, probabilities), and the
+  gradient of the batch loss with respect to $W_Q, W_K, W_V$ at the pre-trained weights,
+  all from PyTorch (attention checked against `F.scaled_dot_product_attention`).
+
+Keep the snapshot small (a few MB): low audio sample rate, few examples.
+
+---
+
+## 5. UI
+
+### 5.1 Shell
+
+- **Three Act tabs:** "1 · Why attention?", "2 · The math", "3 · What is learned?".
+  Each Act has a fixed three- or four-panel layout that fits one projector screen.
+- **Domain selector** (Audio, Image, Text) pinned above the Acts, with a one-line stream
+  summary (e.g. "16 tokens · d = 8 · target: patch 11"). The domain, display example and
+  selected token are **shared across tabs**.
+- **URL state:** the hash carries act, domain, example and token (e.g.
+  `#act2/audio/e3/t7`), so lecture slides can link straight to a state.
+- **Light and dark themes**, following the system, with a toggle.
+- **Vector collapse animation:** on a domain switch, the raw tokens briefly collapse
+  into the row of embedding bars $X_1 \dots X_n$. Short, click-triggered only, and off under
+  `prefers-reduced-motion`.
+- Each domain has a **token view** used across Acts: the image canvas with numbered
+  patches; the audio waveform/spectrogram strip with frame boundaries and play buttons
+  (whole clip, selected token); text chips. Below it, the $X$ bars, with the position
+  dimensions drawn as a distinct band. Clicking a token selects it; the default is the
+  target.
+
+### 5.2 Act 1 — the problem attention solves (mockup: `screenshot1.jpeg`)
+
+- **Token stream** (left): the token view, with the target highlighted.
+- **Context simulator** (center): four radio cards — Alone, Uniform average, Local
+  window, Attention. Each card shows its mode's prediction for the current example. The
+  selected mode's $\alpha$ row is drawn as weighted arcs over the token view.
+- **Output** (right): the $\alpha$ weights onto the target (top tokens as bars) and the
+  selected mode's class probabilities from its trained readout, plus a short takeaway.
+  The Stage 0 test accuracies for the four modes are shown too, so one example is never
+  the whole evidence.
+
+### 5.3 Act 2 — the formula (mockup: `screenshot2.jpeg`)
+
+- **Equation banner:** the colored equation rendered with KaTeX, terms labeled (Query,
+  Key, Scale, Normalize, Value). **Hover-linking** both ways: hovering a term highlights
+  its pipeline card, and hovering a card highlights its term.
+- **1. Match ($QK^T$):** a compass showing $q_i$ and every $k_j$ as arrows in the plane
+  (exact at $d_k = 2$), with the dot products, and the score heatmap $S$. Clicking a
+  key highlights its angle and score.
+- **2. Scale ($\div\sqrt{d_k}$):** the trained model's scaling (at $d_k = 2$ it barely
+  matters — say so), and a **scaling stress test** clearly labeled *random vectors, not the
+  trained model*: a $d_k$ slider (2 to 512, log stops) and a "scale on" toggle, showing the
+  softmax saturate when scaling is off at large $d_k$. Seeded PRNG.
+- **3. Normalize (softmax):** probability bars summing to 1. Dragging one raw score
+  redistributes the others; the override flows into stage 4 and resets on a token or
+  domain change.
+- **4. Mix ($\times V$):** each $V_j$ as a two-component swatch, and the blended output
+  $z_i = \sum_j \alpha_{ij} V_j$, with the readout's prediction.
+- **Break the math:** three toggles — remove the softmax, remove the $\sqrt{d_k}$, use
+  $K$ in place of $V$. Each recomputes the full trace and prediction; the banner marks the
+  broken term.
+
+### 5.4 Act 3 — what is learned (mockup: `screenshot3.jpeg`)
+
+- **Parameters** (left): $W_Q, W_K, W_V$ as editable 8×2 heatmap grids. Buttons: Load
+  pre-trained, Load random, Restore. **Provenance** always shown ("Pre-trained", "Random,
+  seed N", "Modified from …"), as in `../nnintro`. A **Step** button takes one full-batch
+  gradient step on $W_Q, W_K, W_V$ (readout held fixed) on the step batch, with a
+  three-stop learning rate; the batch loss before and after is shown as numbers, not a
+  curve.
+- **Transformation** (center): $X W_Q \to Q$, $X W_K \to K$, $X W_V \to V$ updating
+  live, above the Q/K plane (exact at $d_k = 2$), where points move as the weights change.
+- **Proof** (right):
+  - **Next example:** loads another example from the same domain. $W$ is shown locked
+    and unchanged; $\alpha$ pulses as recomputed. Switching domain loads *that* domain's
+    own $W$: the shared thing is the formula, not the weights.
+  - **Shuffle tokens:** permutes the token contents while the position band stays with
+    the slot. With position dimensions on, the result changes; with them off, $\alpha$ and
+    $Z$ permute exactly with the tokens and the target's prediction is unchanged
+    (permutation equivariance — why position encodings exist).
+  - A takeaway: only $W_Q, W_K, W_V$ are stored; $\alpha$ is computed fresh for every
+    input.
+
+---
+
+## 6. Visual system
+
+- **Semantic colors**, identical in prose, equations, grids and plots:
+  $X$ slate (`#64748B` / `#94A3B8`), $Q$ and $W_Q$ coral (`#F97316` / `#EF4444`), $K$ and
+  $W_K$ teal (`#14B8A6` / `#10B981`), $V$ and $W_V$ amber (`#F59E0B` / `#EAB308`),
+  $\alpha$ and softmax violet (`#6366F1` / `#8B5CF6`). Amber means only $V$ here.
+- **Selection is a neutral glow** (ink in light mode, white in dark), never a hue. The
+  Act 3 padlock is neutral ink, not gold.
+- Validate all five hues with the dataviz skill's palette validator in **both themes**,
+  including color-vision deficiency; adjust only those that fail, and record the result.
+- Weight grids use a diverging map per matrix, tinted by that matrix's hue; signs and
+  values are also shown as numbers, never by color alone.
+- Every diagram has a keyboard path and ARIA labels; sliders and tabs work from the
+  keyboard.
+
+---
+
+## 7. Technical design
+
+### Stack
+
+- **Pipeline:** `uv` project, Python 3.12, `pyproject.toml` + `uv.lock`, torch pinned,
+  pytest. No linter or formatter, matching the siblings.
+- **Frontend:** plain Vite + TypeScript (no React, no Tailwind), d3 for plots, KaTeX for
+  equations, vitest. **Exact pinned versions** in `package.json`. Ask before adding any
+  dependency, naming it and its size.
+
+### Layout
+
 ```text
-src/
-├── engine/
-│   ├── math.ts            # Pure linear algebra: matmul, transpose, softmax, dot, scale
-│   ├── attention.ts       # Forward pass & intermediate activation snapshots
-│   ├── trainer.ts         # Client-side SGD loop for Act 3 (computes gradients for W_Q, W_K, W_V)
-│   └── prng.ts            # Seeded PRNG for deterministic initializations & tests
-├── data/
-│   ├── domains.ts         # Unified TokenStream interface
-│   ├── imagePatches.ts    # 4x4 grid (Dog Catching Frisbee + alternate scene)
-│   ├── audioMusic.ts      # Note/spectrogram tokens (tension/resolution + alternate song)
-│   ├── sensorTelemetry.ts # Smart building time-series (temp drop + HVAC/window)
-│   ├── textAnchor.ts      # Short ambiguous sentence ("The crane lifted...")
-│   └── unseenDomain.ts    # 5th domain (e.g., Chess board) for Knowledge Check
-├── components/
-│   ├── layout/            # TopNav, DomainSwitcher, VectorCollapseTransition
-│   ├── act1/              # TokenStreamView, ContextBlindnessSimulator, ClassifierOutput
-│   ├── act2/              # InteractiveEquation, MatchCompass, ScaleStressTest, SoftmaxBudget, ValueMixer
-│   ├── act3/              # WeightMatrixEditor, TransformationFlow, LatentSpace2D, InputSwapProof
-│   └── knowledgeCheck/    # BreakTheMathDebugger, StaticDynamicSorter, SynthesisCard
-└── App.tsx
+attention/
+├── pyproject.toml, uv.lock, .python-version
+├── src/attention/
+│   ├── domains/        # audio.py, image.py, text.py: seeded generators, display payloads
+│   ├── model.py        # embedding, the four context modes, readout
+│   ├── gate.py         # Stage 0: four modes x 3 seeds -> notes/stage0.json
+│   ├── train.py        # final models, random W
+│   ├── export.py       # snapshot + golden fixtures
+│   └── cli.py          # uv run attention gate / train / publish / verify
+├── tests/              # pytest
+├── notes/              # stageN.md + stageN.json, one per stage
+├── data/               # working output, gitignored
+└── frontend/
+    ├── public/data/    # the committed snapshot
+    ├── src/
+    │   ├── model/      # no DOM: types.ts, snapshot.ts, attention.ts, gradient.ts,
+    │   │               #   stress.ts (scaling demo), prng.ts
+    │   ├── state.ts    # the one session state + URL hash
+    │   └── view/       # shell, token views, act1/, act2/, act3/, colors.ts
+    └── tests/          # vitest
 ```
 
----
+- **The math lives in `frontend/src/model/`**, with no DOM imports; views render a
+  state and own no math. Views never talk to each other: they subscribe to the state.
+- Fetches go through `import.meta.env.BASE_URL`; Vite `base` is `/attention/`.
+- `notes/stageN.md` records what each stage measured and where it changed this plan;
+  where they disagree with the plan, the notes are newer.
 
-## 3. Phased Implementation Plan
+### Deploy
 
-Each phase is designed as a self-contained milestone for an LLM coding agent. **Do not proceed to the next phase until all acceptance criteria and tests for the current phase pass.**
-
-### Phase 1: Core Math Engine, Seeded Data & App Shell
-**Goal:** Build the deterministic math/ML engine, define all four tokenized domain datasets, and scaffold the persistent navigation shell.
-
-* **Tasks:**
-  1. Initialize Vite + React + TypeScript + Tailwind CSS + Vitest project.
-  2. Implement `src/engine/math.ts` with pure functions: `matmul`, `transpose`, `dotProduct`, `scaleMatrix`, `softmaxRows`, and `cosineSimilarity`.
-  3. Implement `src/engine/attention.ts` returning a full `AttentionTrace` object containing $Q$, $K$, $V$, raw scores $S = QK^T$, scaled scores $S_{\text{scaled}}$, attention weights $\alpha$, and output $Z = \alpha V$.
-  4. Define a unified `TokenStream` schema in `src/data/domains.ts` (each token has `id`, `label`, `visualPayload`, `embedding: number[]`, `isAmbiguousTarget?: boolean`, and `groundTruthLabel`).
-  5. Populate the 4 primary domains (`imagePatches`, `audioMusic`, `sensorTelemetry`, `textAnchor`) with curated toy embeddings ($n \in [6, 16]$, $d = 4$) engineered so that the target token genuinely resolves when attending to its key context tokens.
-  6. Build the persistent top navigation bar (`Act 1 -> Act 2 -> Act 3 -> Knowledge Check`) and the pinned **Domain-Agnostic Token Stream Selector** (matching the top chrome in `screenshot1.jpeg`).
-  7. Implement the **Vector Collapse Animation**: switching domains briefly animates raw tokens collapsing into uniform vertical embedding bars ($X_1 \dots X_n$).
-
-* **Verification & Tests:**
-  * Unit tests verify matrix shapes, `softmaxRows` summing to $1.0 \pm 10^{-6}$, and numerical stability for large logits.
-  * Unit tests verify every domain dataset loads cleanly and produces valid non-NaN `AttentionTrace` outputs.
+- Repo `attention`, site `https://dkirkby.github.io/attention/`, page title plain
+  (e.g. "Attention Explorer").
+- `.github/workflows/pages.yml`: `npm ci && npm test && npm run build`, upload
+  `frontend/dist`. **No Python in CI**: a push deploys the committed snapshot. Tests run
+  before the build because the fixtures certify the snapshot.
+- `CLAUDE.md` and `README.md` written alongside, as in the siblings.
 
 ---
 
-### Phase 2: Act 1 — The Problem Attention Solves
-**Reference:** `screenshot1.jpeg`
-**Goal:** Visually demonstrate why isolated tokens and uniform averaging fail, and how dynamic attention routing resolves ambiguity.
+## 8. Stages
 
-* **Tasks:**
-  1. **Left Panel (`TokenStreamView`):** Render the active domain's tokens (e.g., $4 \times 4$ image grid with patch indices `#1`–`#16`, piano roll notes, sensor timeline, or text chips) plus the horizontal row of embedding bars ($X_1 \dots X_n$) underneath. Allow clicking any token to inspect it, defaulting to the ambiguous target token (e.g., Patch `#11`).
-  2. **Center Panel (`ContextBlindnessSimulator`):** Implement 3 selectable radio cards:
-     * *Isolated (No Context):* Uses only the target token's raw vector.
-     * *Uniform Average (Fixed Pooling):* Averages all tokens equally ($\alpha_j = 1/n$).
-     * *Dynamic Attention Routing:* Uses computed attention weights $\alpha$. Overlay curved weighted arcs on the left-panel token stream when active.
-  3. **Right Panel (`ClassifierOutput`):** Render a live bar chart showing the top contributing tokens' weights and a simulated classifier readout (e.g., `"Unknown Blur (52%)"` $\to$ `"Generic Outdoors (41%)"` $\to$ `"Flying Disc / Frisbee (96%)"`), plus the Learning Takeaway callout.
+Each stage ends with its tests passing, a `notes/stageN.md`, and a summary to the user.
+Commits only when the user asks.
 
-* **Verification & Tests:**
-  * Component test: Switching between the 3 simulator modes updates the classifier confidence and top-token bar chart deterministically.
-  * Component test: Switching the top Domain Selector updates all 3 panels in Act 1 without runtime errors or stale token indices.
-
----
-
-### Phase 3: Act 2 — The Mathematical Formulation ($Q, K, V$ Pipeline)
-**Reference:** `screenshot2.jpeg`
-**Goal:** Make $\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V$ interactive and geometrically intuitive.
-
-* **Tasks:**
-  1. **Top Banner (`InteractiveEquation`):** Render the color-coded equation with sub-labels (*Query*, *Key*, *Scale*, *Normalize*, *Value*). Implement **bidirectional hover-linking**: hovering a term in the equation highlights the corresponding pipeline card below, and hovering a pipeline card highlights its term in the equation.
-  2. **Stage 1 (`MatchCompass` — $Q \cdot K^T$):** Render a 2D SVG vector compass showing the selected token's Query vector $Q_i$ alongside Key vectors $K_j$ for other tokens, plus a mini dot-product matrix heatmap. Clicking/hovering a Key highlights the angle and dot-product score.
-  3. **Stage 2 (`ScaleStressTest` — $\div \sqrt{d_k}$):** Add a slider for dimension $d_k \in [2, 512]$ and a toggle checkbox for `Scale Enabled`. Render a live SVG curve showing softmax saturation/gradient flatlining when scaling is disabled at high $d_k$.
-  4. **Stage 3 (`SoftmaxBudget` — $\text{softmax}$):** Display interactive probability bars summing to $100\%$ ($\sum \alpha_i = 1.00$). Allow users to drag a single raw logit score up/down and watch all other bars dynamically redistribute to preserve the budget.
-  5. **Stage 4 (`ValueMixer` — $\times V$):** Display each token's Value vector as a colored bar swatch and show the resulting weighted sum $Z_i = \sum \alpha_{ij} V_j$ as a live blended output bar.
-
-* **Verification & Tests:**
-  * Unit test: Verify that disabling scaling at $d_k = 512$ produces near-one-hot softmax outputs (max weight $> 0.99$) while enabling scaling keeps entropy high.
-  * Component test: Dragging a raw score in Stage 3 updates Stage 4's blended output vector $Z_i$ in real time while maintaining $\sum \alpha_i = 1.00$.
+- **Stage 0 — domain check (Python only).** The five candidate generators, the four
+  modes, `attention gate`. Settle the three domains, $d$ and $p$. Show the user
+  `notes/stage0.json` before going on.
+- **Stage 1 — pipeline and snapshot.** Final training, random $W$, `export`, `publish`,
+  `verify`. Browser `model/` (forward pass, the four modes, the break toggles, the
+  gradient) checked against the golden fixtures.
+- **Stage 2 — shell.** Tabs, domain selector, shared state and URL hash, themes, palette
+  validation, token views with audio playback, $X$ bars, the collapse animation.
+- **Stage 3 — Act 1.**
+- **Stage 4 — Act 2.**
+- **Stage 5 — Act 3.**
+- **Stage 6 — publish.** README schema, `CLAUDE.md`, `pages.yml`; the user runs the
+  manual QA checklist. Creating the GitHub repo and pushing only when the user asks.
 
 ---
 
-### Phase 4: Act 3 — What Actually Gets Learned? ($W_Q, W_K, W_V$ Playground)
-**Reference:** `screenshot3.jpeg`
-**Goal:** Eliminate the misconception that attention weights are stored, by letting users manually sculpt and train $W_Q, W_K, W_V$ via gradient descent.
+## 9. Verification
 
-* **Tasks:**
-  1. **Client-Side Trainer (`src/engine/trainer.ts`):** Implement a lightweight, deterministic numerical or analytical gradient descent step (SGD) that updates compact $4 \times 2$ matrices $W_Q, W_K, W_V$ to minimize MSE/cross-entropy against a target attention pattern for two preset objectives per domain (e.g., *"Detect Action & Interaction"* vs. *"Group by Color/Texture"*).
-  2. **Left Panel (`WeightMatrixEditor`):** Render interactive heatmapped grids for $W_Q$, $W_K$, and $W_V$ with sliders/draggable cells. Include the Preset Training Objective dropdown, a **"Train 50 Steps (SGD)"** button that animates 50 steps at 60 FPS, and a live SVG Loss Curve.
-  3. **Center Panel (`TransformationFlow` & `LatentSpace2D`):** Show $X \times W_Q \to Q$, $X \times W_K \to K$, $X \times W_V \to V$ matrices updating live, above a 2D scatter/vector plot where Query and Key points physically rotate and cluster as weights change.
-  4. **Right Panel (`InputSwapProof`):** Add **"Swap Input: Load New Scene"** and **"Swap Domain"** buttons. Trigger a brief animation displaying a gold padlock icon over $W_Q, W_K, W_V$ (`LOCKED / UNCHANGED`) while pulsing the attention weights $\alpha$ (`DYNAMICALLY COMPUTED FOR NEW STREAM`).
+### Automated
 
-* **Verification & Tests:**
-  * Unit test (`trainer.ts`): Running 50 SGD steps strictly reduces loss ($L_{50} < L_0$) and modifies $W_Q, W_K$ without mutating input $X$.
-  * Component test: Clicking "Swap Input" changes $X$, $Q$, $K$, $V$, and $\alpha$ while asserting deep equality on $W_Q, W_K, W_V$ before and after the swap.
+- **pytest:** generators are deterministic by seed and produce the declared shapes and
+  class balance; the four modes' $\alpha$ rows sum to 1 and have the declared support;
+  attention matches `F.scaled_dot_product_attention`; the committed snapshot validates,
+  pre-trained beats random, and the Stage 0 margins it records hold.
+- **vitest:**
+  - the browser trace matches the golden fixtures for every domain, example and mode;
+  - the browser's gradient matches PyTorch's, with centered finite differences as an
+    independent check;
+  - a step strictly lowers the batch loss at the smallest learning rate and never
+    changes $X$;
+  - the scaling stress test at $d_k = 512$ with scaling off gives a near-one-hot softmax,
+    and with scaling on keeps entropy high;
+  - Next example changes $X, Q, K, V, \alpha$ and leaves $W$ deep-equal;
+  - shuffle with position off permutes $\alpha$ and $Z$ exactly;
+  - **no non-finite value** in any trace across every domain × mode × break toggle.
+- **No automated browser tests**: no Playwright, no visual regression.
+
+### Manual QA checklist (run by the user)
+
+- [ ] Each domain loads; the token view, $X$ bars and position band render; audio plays
+      for the whole clip and for one token.
+- [ ] Domain, example and token stay in sync across the three tabs; the URL hash
+      restores a state on reload.
+- [ ] Light and dark themes: every semantic color reads the same, and selection is a
+      neutral glow.
+- [ ] Act 1: the four modes change the arcs, the $\alpha$ bars and the prediction; the
+      Stage 0 accuracies are shown.
+- [ ] Act 2: hover-linking works both ways; the compass matches the score heatmap;
+      dragging a score keeps $\sum \alpha = 1$ and updates stage 4; each break toggle marks
+      its term and changes the prediction; the stress test is labeled as random vectors.
+- [ ] Act 3: editing a cell updates $Q, K, V$, the plane and the prediction; provenance
+      updates; Step lowers the shown loss; Next example leaves $W$ unchanged; Shuffle
+      behaves as described with position on and off.
+- [ ] Keyboard: tabs, sliders, radio cards and grid cells are reachable and operable.
+- [ ] Nothing animates without a click; reduced-motion turns the collapse off.
 
 ---
 
-### Phase 5: Knowledge Check & Polish
-**Goal:** Verify user mastery of all three learning objectives and ensure production-grade UX.
+## 10. Mockups and deliberate departures
 
-* **Tasks:**
-  1. **Break-the-Math Debugger:** Load the unseen 5th domain (`unseenDomain.ts`, e.g., Chess board tokens). Inject a selectable/randomized bug (missing `softmax`, missing $\sqrt{d_k}$, or $V$ replaced by $K$). Let the user inspect the broken output and diagnose the fault with immediate explanatory feedback.
-  2. **Static vs. Dynamic Sorter:** Interactive drag-or-click tagging exercise where users classify $W_Q, W_K, W_V, Q, K, V, \alpha, X$ as either *Learned Parameter (Saved on Disk)* or *Computed Activation (Changes per Input)*.
-  3. **One-Sentence Synthesis Card:** Structured fill-in-the-blank prompt with a "Compare with Reference Answer" toggle.
-  4. **Accessibility & Responsive Audit:** Keyboard navigation for all sliders/tabs, ARIA labels for SVG diagrams, and responsive stacking on tablet/narrow viewports.
+`screenshot1.jpeg`–`screenshot3.jpeg` set the layout, hierarchy and colors of Acts 1–3.
+The implementation departs from them deliberately:
 
-* **Verification & Tests:**
-  * Component tests for all 3 Knowledge Check widgets (correct/incorrect state handling and feedback rendering).
-
----
-
-## 4. End-to-End & Visual Testing Plan
-
-Run the following Playwright test suite before marking the project complete:
-
-1. **Full User Journey E2E (`e2e/journey.spec.ts`):**
-   * Load app $\to$ switch through all 4 domains in the top selector $\to$ toggle all 3 modes in Act 1 $\to$ navigate to Act 2, toggle $\sqrt{d_k}$ scaling, adjust $d_k$ slider $\to$ navigate to Act 3, click "Train 50 Steps (SGD)", verify loss decreases, click "Swap Input", verify weights remain locked $\to$ complete Knowledge Check.
-2. **Visual Regression Check:**
-   * Capture full-page screenshots of Act 1, Act 2, and Act 3 at `1440x900` desktop resolution and compare layout hierarchy, semantic colors, and typography against `screenshot1.jpeg`, `screenshot2.jpeg`, and `screenshot3.jpeg`.
-3. **Zero-Console-Error Gate:**
-   * Assert zero uncaught exceptions, React hydration/key warnings, or `NaN` strings rendered anywhere in the DOM across all domain/act combinations.
+- Light and dark themes, not dark only.
+- $d \approx 8$ and $d_k = 2$, not $d = 64$; the plane views are exact.
+- Act 1 has four modes (Local window added); confidence figures come from trained
+  readouts.
+- Domains are audio, image and text (no sensor telemetry); the image is an astro field
+  or an aerial scene, not a photograph.
+- Act 2 adds the break-the-math toggles; the stress test is labeled as random vectors.
+- Act 3 has no "Train 50 Steps" button, no loss curve and no objective dropdown; it has
+  one-step gradients, provenance, Next example and Shuffle tokens. "Swap Domain" loads
+  that domain's own $W$.
+- No Knowledge Check tab and no "Interactive Sandbox" button.
+- The selection glow and padlock are neutral, not gold.
 
 ---
 
-## 5. Instructions for the Coding Agent
+## 11. To revisit after Stage 0
 
-* **Keep Math Pure:** Never embed matrix math inside React components. All calculations belong in `src/engine/` with 100% unit test coverage.
-* **No Backend Dependencies:** Everything—including image patch rendering (use clean SVG/Canvas illustrations or bundled local assets), audio synthesis (optional Web Audio API tone preview), and SGD training—must run 100% client-side.
-* **Deterministic State:** Use `src/engine/prng.ts` for all weight initializations so screenshots, unit tests, and user demos behave identically on every run.
-* **Commit per Phase:** After completing each phase and verifying its tests pass (`npm run test` and `npm run build`), summarize the completed deliverables before starting the next phase.
+- Which audio and image candidates passed, and with what margins.
+- Final $d$, $p$, and whether any domain needed $d_k > 2$.
+- Whether each domain really uses its position dimensions (and so what Shuffle shows
+  there).
+- The learning-rate stops for Step.
+- Audio sample rate and the snapshot's total size.
