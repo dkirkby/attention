@@ -36,17 +36,17 @@ all three together. Matrices are row-major and use the `x @ W` convention.
 
 | field | meaning |
 |---|---|
-| `id`, `candidate`, `title`, `summary`, `kind` | which domain (`audio` = music, `image` = astro, `text`) |
+| `id`, `candidate`, `title`, `summary`, `kind` | which domain (`audio` = echoes, `image` = astro, `text`) |
 | `d`, `d_k`, `d_v`, `n` | embedding size (8; 16 for text), 2, 2, tokens per example |
 | `layout`, `shape` | `seq` with `[n]`, or `grid` with `[rows, cols]` |
 | `classes`, `chance` | class names; chance accuracy in % |
 | `local` | `radius` and `neighbours[n][offsets]`: each offset's token index, `-1` outside |
 | `test_acc` | held-out test accuracy (%) of each shipped mode |
-| `stage0` | Stage 0's mean ± spread over 3 seeds per mode, and the margin |
+| `stage0` | Stage 0's mean ± spread over 3 seeds per mode, the margin, and `evidence`: per class, the share of test examples whose deciding tokens get more than half of the weight off the target |
 | `params.{alone,uniform,local,attention}` | `W_V` `[d][d_v]`, `readout` (`W1` `[d+d_v][hidden]`, `b1`, `W2` `[hidden][classes]`, `b2`); attention adds `W_Q`, `W_K` `[d][d_k]`; local adds `offset_logits` |
 | `random` | a seeded random `W_Q`, `W_K`, `W_V` (Act 3's "Load random"; the readout is kept) |
-| `examples[]` | `id`, `X` `[n][d]`, `target`, `label`, `tokens` (labels), `evidence` (the deciding tokens), `payload`; image adds `token_kind` |
-| `step` | a 256-example training batch (`X`, `t`, `y`) and the three learning-rate stops `lr` |
+| `examples[]` | `id`, `X` `[n][d]`, `target`, `label`, `tokens` (labels), `evidence` (the deciding tokens), `payload`; image and audio add `token_kind` |
+| `step` | a 256-example training batch (`X`, `t`, `y`) and the domain's three learning-rate stops `lr` |
 | `display` | image only: the asinh `stretch` |
 
 Payloads: audio `{wav, sample_rate, samples_per_token}` (16-bit mono WAV under

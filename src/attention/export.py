@@ -27,15 +27,18 @@ import numpy as np
 import torch
 
 from . import domains
-from .domains import astro, music, text
+from .domains import astro, echoes, text
 from .model import MODES, ContextModel, neighbours
 
 SCHEMA_VERSION = 1
-N_PER_CLASS = 4  # display examples: the first 4 of each class in the display split
+N_EXAMPLES = 8  # display examples: the first 8 / n_classes of each class in the display split
 STEP_BATCH = 256
-LR_STOPS = (0.03, 0.1, 0.3)  # each lowers the loss in one step from random W, every domain (notes/stage1.md)
+# Per domain, three learning rates that each lower the loss in one step from random W
+# (notes/stage1.md). Text's are the same ladder a decade lower: since Stage 3's four-sense
+# vocabulary its gradients are larger, and 0.1 already overshoots (notes/stage3.md).
+LR_STOPS = {"echoes": (0.03, 0.1, 0.3), "astro": (0.03, 0.1, 0.3), "text": (0.003, 0.01, 0.03)}
 DOMAIN_INFO = {
-    "music": {"id": "audio", "title": "Music", "summary": "melody of 16 notes; is the target note a resolution or a tension?"},
+    "echoes": {"id": "audio", "title": "Echoes", "summary": "16 frames of sound; which instrument made the echo in the target frame?"},
     "astro": {"id": "image", "title": "Sky image", "summary": "4x4 patches of a sky field; is the target source a star or a galaxy?"},
     "text": {"id": "text", "title": "Text", "summary": "12-word sentence; which sense of the ambiguous word?"},
 }
@@ -189,28 +192,45 @@ def _tolists(o):
 # display examples
 
 
+def _echo_tokens(disp: dict, i: int) -> tuple[list[str], list[str]]:
+    """Per frame: a short label (the note that starts there, "echo", or "·") and a longer kind."""
+    onset, echo = disp["display_onset_of"][i], disp["display_echo_of"][i]
+    pitch, timbre = disp["display_pitch"][i], disp["display_timbre"][i]
+    note = lambda j: f"{NOTE_NAMES[pitch[j]]}4"  # noqa: E731  (MIDI 60 + pitch class)
+    labels, kinds = [], []
+    for f in range(len(onset)):
+        parts = []
+        if onset[f] >= 0:
+            parts.append(f"{echoes.SPEC.classes[timbre[onset[f]]]} {note(onset[f])}")
+        if echo[f] >= 0:
+            parts.append(f"echo of {note(echo[f])}")
+        labels.append(note(onset[f]) if onset[f] >= 0 else "echo" if echo[f] >= 0 else "·")
+        kinds.append(" + ".join(parts) or "silence")
+    return labels, kinds
+
+
 def _examples(name: str, bundle: dict, audio_dir: Path) -> list[dict]:
     disp = bundle["display"]
     y = disp["y_display"]
-    picks = sorted(i for c in np.unique(y) for i in np.flatnonzero(y == c)[:N_PER_CLASS])
+    per_class = N_EXAMPLES // len(np.unique(y))
+    picks = sorted(i for c in np.unique(y) for i in np.flatnonzero(y == c)[:per_class])
     examples = []
-    if name == "music":
+    if name == "echoes":
         waves = disp["display_wave"]
-        scale = 0.9 / np.abs(waves[picks]).max()
+        scale = 0.9 / np.abs(waves[picks]).max()  # one gain for every clip, so loudness compares
     for k, i in enumerate(picks):
         ex = {"id": f"e{k}", "X": r7(disp["X_display"][i]), "target": int(disp["t_display"][i]), "label": int(y[i])}
-        if name == "music":
-            pcs = disp["display_pc"][i]
-            ex["tokens"] = [f"{NOTE_NAMES[p]}4" for p in pcs]
-            ex["evidence"] = [int(disp["display_decisive"][i])]
+        if name == "echoes":
+            ex["tokens"], ex["token_kind"] = _echo_tokens(disp, i)
+            ex["evidence"] = [int(disp["display_source"][i])]
             pcm = np.round(np.clip(waves[i] * scale, -1, 1) * 32767).astype("<i2")
             fname = f"audio/{ex['id']}.wav"
             with wave.open(str(audio_dir / f"{ex['id']}.wav"), "wb") as w:
                 w.setnchannels(1)
                 w.setsampwidth(2)
-                w.setframerate(music.SR)
+                w.setframerate(echoes.SR)
                 w.writeframes(pcm.tobytes())
-            ex["payload"] = {"wav": fname, "sample_rate": music.SR, "samples_per_token": music.SLOT}
+            ex["payload"] = {"wav": fname, "sample_rate": echoes.SR, "samples_per_token": echoes.SLOT}
         elif name == "astro":
             kind = disp["display_kind"][i]
             ex["tokens"] = [f"#{j + 1}" for j in range(kind.size)]
@@ -248,6 +268,9 @@ def domain_json(name: str, bundle: dict, stage0: dict, audio_dir: Path) -> dict:
         "local": {"radius": bundle["local_radius"], "neighbours": nbr.tolist()},
         "test_acc": {m: round(a, 2) for m, a in bundle["test_acc"].items()},
         "stage0": {"margin": round(s0["margin"], 2),
+                   # per class: share of test examples where the deciding tokens get more than half
+                   # of the weight the target puts on other tokens (the gate's findability test)
+                   "evidence": [round(c["off_over_half"], 4) for c in s0["evidence"]["per_class"]],
                    "modes": {m: {"mean": round(s0["modes"][v]["mean"], 2), "std": round(s0["modes"][v]["std"], 2)}
                              for m, v in (("alone", "alone"), ("uniform", "uniform"), ("local", best_local),
                                           ("attention", "attention"))}},
@@ -256,7 +279,7 @@ def domain_json(name: str, bundle: dict, stage0: dict, audio_dir: Path) -> dict:
                    **{k.split(".")[0]: r7(v.T) for k, v in bundle["random_w"].items()}},
         "examples": _examples(name, bundle, audio_dir),
         "step": {"X": r7(bundle["train"]["X"][:STEP_BATCH]), "t": bundle["train"]["t"][:STEP_BATCH].tolist(),
-                 "y": bundle["train"]["y"][:STEP_BATCH].tolist(), "lr": list(LR_STOPS)},
+                 "y": bundle["train"]["y"][:STEP_BATCH].tolist(), "lr": list(LR_STOPS[name])},
     }
     if name == "astro":
         dom["display"] = {"stretch": astro.STRETCH}
@@ -278,6 +301,8 @@ def publish(models_dir: Path, stage0_path: Path, data_dir: Path, fixtures_dir: P
     stage0 = json.loads(stage0_path.read_text())
     audio_dir = data_dir / "audio"
     audio_dir.mkdir(parents=True, exist_ok=True)
+    for old in audio_dir.glob("*.wav"):  # a domain swap or fewer examples must not leave stale clips
+        old.unlink()
     files = {}
     for name in DOMAIN_INFO:
         bundle = torch.load(models_dir / f"{name}.pt", weights_only=False)

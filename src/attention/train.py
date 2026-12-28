@@ -19,7 +19,7 @@ from . import domains
 from .data import Config, build, dims
 from .model import MODES, ContextModel, neighbours
 
-SHIPPED = {"audio": "music", "image": "astro", "text": "text"}  # Stage 0's choice
+SHIPPED = {"audio": "echoes", "image": "astro", "text": "text"}  # Stage 0's choice (echoes replaced music in Stage 3)
 TRAIN_SEED = 0
 RANDOM_W_SEED = 12345
 LOCAL_RADIUS = {"seq": 2, "grid": 1}  # +-2 in a sequence, 3x3 in the grid (PLAN.md section 3.2)

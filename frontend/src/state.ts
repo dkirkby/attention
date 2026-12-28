@@ -4,12 +4,18 @@
 // to this store. The domain, example and selected token are shared across the
 // three Acts, so switching tab never loses what the class is looking at.
 //
-// The hash carries act, domain, example and token, e.g. `#act2/audio/e3/t7`,
+// The hash carries act, domain, example, token and Act 1's context mode, e.g.
+// `#act1/audio/e4/t7/attention`. After the domain each part is read by its
+// form, so any of them may be left out: no token means the target, no mode
+// means "alone", where Act 1's story starts.
+//
 // so a lecture slide can link straight to a state. The hash uses the numbers
 // shown on screen: examples and tokens count from 1 there ("Example 4 of 8",
 // patches "#1".."#16"), from 0 in code and in the snapshot's ids (e0..e7).
-// A hash without a token selects the target. Anything unreadable falls back to
-// the default for that part alone, so a hand-edited link still opens.
+// Anything unreadable falls back to the default for that part alone, so a
+// hand-edited link still opens.
+
+import { MODES, type Mode } from "./model/types";
 
 export const ACTS = [1, 2, 3] as const;
 export type Act = (typeof ACTS)[number];
@@ -22,9 +28,10 @@ export interface State {
   domain: DomainId;
   example: number; // index into the domain's examples
   token: number | null; // null: the example's target
+  mode: Mode; // Act 1's context simulator
 }
 
-export const DEFAULT_STATE: State = { act: 1, domain: "image", example: 0, token: null };
+export const DEFAULT_STATE: State = { act: 1, domain: "image", example: 0, token: null, mode: "alone" };
 
 /** What the hash may name: how many examples and tokens each domain has. */
 export interface Bounds {
@@ -39,16 +46,20 @@ export function parseHash(hash: string, bounds: Bounds): State {
   if (act) s.act = Number(act[1]) as Act;
   if ((DOMAIN_IDS as readonly string[]).includes(parts[1] ?? "")) s.domain = parts[1] as DomainId;
   else return s; // without a domain, an example or token number means nothing
-  const ex = /^e(\d+)$/.exec(parts[2] ?? "");
-  if (ex && Number(ex[1]) >= 1 && Number(ex[1]) <= bounds.examples[s.domain]) s.example = Number(ex[1]) - 1;
-  const tok = /^t(\d+)$/.exec(parts[3] ?? "");
-  if (tok && Number(tok[1]) >= 1 && Number(tok[1]) <= bounds.tokens[s.domain]) s.token = Number(tok[1]) - 1;
+  for (const part of parts.slice(2)) {
+    const ex = /^e(\d+)$/.exec(part);
+    const tok = /^t(\d+)$/.exec(part);
+    if (ex && Number(ex[1]) >= 1 && Number(ex[1]) <= bounds.examples[s.domain]) s.example = Number(ex[1]) - 1;
+    else if (tok && Number(tok[1]) >= 1 && Number(tok[1]) <= bounds.tokens[s.domain]) s.token = Number(tok[1]) - 1;
+    else if ((MODES as readonly string[]).includes(part)) s.mode = part as Mode;
+  }
   return s;
 }
 
 export function formatHash(s: State): string {
   const tok = s.token === null ? "" : `/t${s.token + 1}`;
-  return `#act${s.act}/${s.domain}/e${s.example + 1}${tok}`;
+  const mode = s.mode === DEFAULT_STATE.mode ? "" : `/${s.mode}`;
+  return `#act${s.act}/${s.domain}/e${s.example + 1}${tok}${mode}`;
 }
 
 /**
@@ -68,7 +79,7 @@ export function reduce(s: State, patch: Partial<State>): State {
 }
 
 export function sameState(a: State, b: State): boolean {
-  return a.act === b.act && a.domain === b.domain && a.example === b.example && a.token === b.token;
+  return a.act === b.act && a.domain === b.domain && a.example === b.example && a.token === b.token && a.mode === b.mode;
 }
 
 /** Why the state changed: views animate only on a deliberate click. */

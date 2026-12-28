@@ -1,5 +1,5 @@
-// The melody: a waveform strip with note boundaries, drawn from the WAV that
-// plays, and playback of the whole clip or the selected note. Nothing plays
+// The clip: a waveform strip with frame boundaries, drawn from the WAV that
+// plays, and playback of the whole clip or the selected frame. Nothing plays
 // unless clicked.
 
 import { envelope, parseWav, type Pcm } from "../../model/wav";

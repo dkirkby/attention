@@ -27,8 +27,27 @@ def test_generator_is_deterministic_and_well_formed(name):
 
 def test_labels_are_roughly_balanced():
     for mod in domains.CANDIDATES.values():
-        frac = mod.generate(2000, np.random.default_rng(0)).label.mean()
-        assert 0.45 < frac < 0.55, mod.SPEC.name
+        k = len(mod.SPEC.classes)
+        frac = np.bincount(mod.generate(2000, np.random.default_rng(0)).label, minlength=k) / 2000
+        assert np.all(np.abs(frac - 1 / k) < 0.05), mod.SPEC.name
+
+
+def test_echoes_target_holds_one_echo_whose_source_is_the_evidence():
+    from attention.domains import echoes
+    b = echoes.generate(300, np.random.default_rng(2))
+    i = np.arange(300)
+    assert (b.extra["echo_of"][i, b.target] == 0).all()  # note 0's echo, and
+    assert (b.extra["onset_of"][i, b.target] == -1).all()  # no note starts there
+    assert (b.extra["onset_of"][i, b.extra["source"]] == 0).all()
+    assert (b.extra["timbre"][i, 0] == b.label).all()
+    assert (echoes.evidence(b).sum(1) == 1).all() and echoes.evidence(b)[i, b.extra["source"]].all()
+    # the echo keeps the source's pitch exactly and none of its timbre
+    src, tgt = b.feats[i, b.extra["source"]], b.feats[i, b.target]
+    ang = lambda v: np.arctan2(v[:, 1], v[:, 0])  # noqa: E731
+    assert np.allclose(np.cos(ang(src) - ang(tgt)), 1.0, atol=1e-6)
+    harm = tgt[:, 2:6]
+    per_class = np.array([harm[b.label == c].mean(0) for c in range(4)])
+    assert np.ptp(per_class, axis=0).max() < 0.1  # the same pure tone whatever made it
 
 
 def test_astro_target_is_the_only_target_and_image_reassembles():

@@ -4,7 +4,17 @@ For each candidate: generate fixed train/val/test splits, fit the task-agnostic
 tokenizer on the training split, then train every context mode over three
 seeds and record held-out test accuracy. A candidate passes if attention beats
 both the uniform average and the best local window by at least MARGIN points
-(comparing means over seeds). With position dims (p > 0), `attention_nopos`
+(comparing means over seeds), and if attention is findable: in each class, in
+at least FINDABLE of the test examples, the tokens that decide the label (the
+domain's `evidence`) get more than half of the weight the target puts on
+tokens other than itself. The second test was added in Stage 3, when models
+with 100% accuracy turned out to read the absence of one class's cue rather
+than look at the cue. It first counted all of the weight; that penalised the
+echoes candidate, whose target rightly matches itself (same pitch) as well as
+its source, so it was changed, after seeing that result, to the weight off the
+target. Both are reported; the change moved music and text by at most 16
+points and passed neither (notes/stage3.md).
+With position dims (p > 0), `attention_nopos`
 repeats attention with them zeroed, to record whether a domain needs them; the
 default is p = 0 (position encodings are taught separately, after this tool).
 """
@@ -25,6 +35,7 @@ from .data import SPLITS, Config, build, dims
 from .train import accuracy, fit, make_model
 
 MARGIN = 15.0  # percentage points
+FINDABLE = 0.8  # per class: share of test examples whose evidence gets >1/2 of the weight off the target
 SEEDS = (0, 1, 2)
 EVAL = ("train", "val", "test")
 
@@ -53,9 +64,17 @@ def train_one(args) -> dict:
     res = {"candidate": name, "variant": variant, "seed": seed}
     with torch.no_grad():
         for s in EVAL:
-            logits, _ = model(T[f"X_{s}"], T[f"t_{s}"])
+            logits, alpha = model(T[f"X_{s}"], T[f"t_{s}"])
             res[f"acc_{s}"] = accuracy(model, T[f"X_{s}"], T[f"t_{s}"], T[f"y_{s}"])
             res[f"loss_{s}"] = torch.nn.functional.cross_entropy(logits, T[f"y_{s}"]).item()
+            if s == "test" and "E_test" in T:
+                w = (alpha * T["E_test"]).sum(-1)  # weight on the evidence, per example
+                own = alpha.gather(1, T["t_test"][:, None])[:, 0]  # the target's weight on itself
+                off = w / (1 - own).clamp_min(1e-9)  # the evidence's share of the weight off the target
+                y = T["y_test"]
+                res["evidence"] = [{"mean": w[y == c].mean().item(), "over_half": (w[y == c] > 0.5).float().mean().item(),
+                                    "self": own[y == c].mean().item(), "off_over_half": (off[y == c] > 0.5).float().mean().item()}
+                                   for c in range(int(y.max()) + 1)]
     return res
 
 
@@ -71,7 +90,7 @@ def run(candidates: list[str], cfg: Config, cache: Path, out: Path, workers: int
     with ProcessPoolExecutor(workers) as pool:
         results = list(pool.map(train_one, jobs))
 
-    report = {"margin_points": MARGIN, "seeds": list(SEEDS), "splits": {k: SPLITS[k][0] for k in EVAL},
+    report = {"margin_points": MARGIN, "findable": FINDABLE, "seeds": list(SEEDS), "splits": {k: SPLITS[k][0] for k in EVAL},
               "config": asdict(cfg), "candidates": {}}
     for name in candidates:
         spec = domains.CANDIDATES[name].SPEC
@@ -85,10 +104,17 @@ def run(candidates: list[str], cfg: Config, cache: Path, out: Path, workers: int
         best_local = max((v for v in modes if v.startswith("local")), key=lambda v: modes[v]["mean"])
         rival = max(modes["uniform"]["mean"], modes[best_local]["mean"])
         margin = modes["attention"]["mean"] - rival
+        att = [r for r in rows if r["variant"] == "attention" and "evidence" in r]
+        evidence = None
+        if att:
+            per_class = [{k: float(np.mean([r["evidence"][c][k] for r in att])) for k in ("mean", "over_half", "self", "off_over_half")}
+                         for c in range(len(spec.classes))]
+            evidence = {"per_class": per_class, "findable": bool(min(c["off_over_half"] for c in per_class) >= FINDABLE)}
         report["candidates"][name] = {
             "domain": spec.domain, "d": dims(name, cfg), "classes": list(spec.classes), "layout": spec.layout,
             "shape": list(spec.shape), "chance": 100.0 / len(spec.classes),
-            "modes": modes, "best_local": best_local, "margin": margin, "passes": bool(margin >= MARGIN),
+            "modes": modes, "best_local": best_local, "margin": margin, "evidence": evidence,
+            "passes": bool(margin >= MARGIN and (evidence is None or evidence["findable"])),
             "position_effect": (modes["attention"]["mean"] - modes["attention_nopos"]["mean"]) if cfg.p else None,
         }
     report["elapsed_s"] = round(time.time() - t0, 1)
@@ -105,5 +131,8 @@ def summary(report: dict) -> str:
         verdict = "PASS" if c["passes"] else "fail"
         lines.append(f"{name:10s} chance {c['chance']:.0f}  {cells}")
         pos = "" if c["position_effect"] is None else f"; position effect {c['position_effect']:+.1f}"
-        lines.append(f"{'':10s} margin {c['margin']:+.1f} vs max(uniform, {c['best_local']}) -> {verdict}{pos}")
+        ev = c.get("evidence")
+        find = "" if ev is None else "\n" + f"{'':10s} evidence >1/2 of all weight / of weight off the target: " + ", ".join(
+            f"{cl} {p['over_half']:.0%}/{p['off_over_half']:.0%}" for p, cl in zip(ev["per_class"], c["classes"]))
+        lines.append(f"{'':10s} margin {c['margin']:+.1f} vs max(uniform, {c['best_local']}){find} -> {verdict}{pos}")
     return "\n".join(lines)

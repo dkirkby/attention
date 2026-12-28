@@ -94,8 +94,8 @@ export class Stream {
       this.view.append(el);
       const pay = ex.payload as unknown as AudioExtras;
       const status = h("span", { class: "status" });
-      const clip = h("button", { type: "button", class: "play" }, "▶ Play melody");
-      const note = h("button", { type: "button", class: "play" }, "▶ Play selected note");
+      const clip = h("button", { type: "button", class: "play" }, "▶ Play clip");
+      const note = h("button", { type: "button", class: "play" }, "▶ Play selected frame");
       this.controls.append(clip, note, status);
       const pending = loadPcm(ex);
       pending

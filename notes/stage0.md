@@ -76,3 +76,24 @@ Chance is 50 everywhere. Margin = attention − max(uniform, best local); the ba
 
 - Whether text may use d = 16 (W grids 16×2 instead of 8×2), or whether all domains
   should share one d.
+
+## Revised in Stage 3 (28 December 2026)
+
+`notes/stage0.json` was regenerated with two changes, described in `notes/stage3.md`:
+
+- **A findability test in the gate.** In each class, in at least 80% of test examples,
+  the deciding tokens must get more than half of the weight the target puts on other
+  tokens.
+- **Two rebuilt domains.**
+  - **Audio** is now **echoes**, replacing the melody: what made the echo in the target
+    frame? The answer is one of four timbres.
+  - **Text** now has six words with **four senses** each, one per shared category, and a
+    richer background corpus.
+
+| candidate | margin | findable (worst class) | ships |
+|---|---|---|---|
+| echoes | +54.5 | 99% | audio |
+| astro | +20.5 | 90% | image |
+| text (four senses) | +49.7 | 91% | text |
+| music | +26.8 | 42% | no: the model reads the absence of a key's note |
+| heartbeat | −25.3 | — | no |

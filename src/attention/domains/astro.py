@@ -124,3 +124,8 @@ def image(feats_row: np.ndarray) -> np.ndarray:
     rows, cols = SPEC.shape
     p = feats_row.reshape(rows, cols, PATCH, PATCH)
     return p.transpose(0, 2, 1, 3).reshape(rows * PATCH, cols * PATCH)
+
+
+def evidence(b: Batch) -> np.ndarray:
+    """[n, tokens] mask of the tokens that decide the label: the reference stars."""
+    return b.extra["kind"] == STAR

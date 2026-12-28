@@ -70,3 +70,10 @@ def generate(n: int, rng: np.random.Generator, payload: bool = False) -> Batch:
     if payload:
         extra["wave"] = notes.reshape(n, -1).astype(np.float32)
     return Batch(feats=features(notes), target=target, label=label, extra=extra)
+
+
+def evidence(b: Batch) -> np.ndarray:
+    """[n, tokens] mask of the tokens that decide the label: the decisive note."""
+    mask = np.zeros(b.feats.shape[:2], dtype=bool)
+    mask[np.arange(len(mask)), b.extra["decisive"]] = True
+    return mask

@@ -70,20 +70,27 @@ cannot be decided from the token alone, but can be from specific context elsewhe
 sequence. Stage 0 (§3.4) chose which candidate ships; `notes/stage0.md` has the numbers
 and every change made to a generator, with its reason.
 
-### Audio (1D, playable): musical tension and resolution
+### Audio (1D, playable): what made this echo?
 
-- A melody of 16 equal notes (0.2 s each, 8 kHz). The target note has pitch class $P$;
-  the melody is in the key of $P$ (resolution: $P$ is the tonic) or the key a fourth
-  above (tension: $P$ is the dominant). The two scales differ in one pitch class, and
-  exactly one note, anywhere in the melody, carries it; the rest are shared notes that
-  say nothing about the key.
-- Tokens are notes; token features are a normalised chroma vector and log energy.
-- The preferred candidate, a **heartbeat** (is this sound S1 or S2?), failed Stage 0 as
-  suspected: the evidence is the timing of the neighbouring sounds, and a ±2-frame
-  window does as well as attention.
+- A clip of 16 frames (0.2 s each, 8 kHz). Four to six brief notes start in different
+  frames, at least a whole tone apart, each in one of four timbres (flute, clarinet,
+  organ, brass: a 2×2 of odd and octave overtones). Every note echoes once, 3–10 frames
+  later, faint and with its overtones gone, so an echo keeps its note's pitch and loses
+  its timbre. Echoes land on silence or over other notes.
+- The target frame holds one echo: which instrument made it? The echo alone cannot tell;
+  attention finds the source by **matching pitch** (content, not position: no position
+  encoding is needed) and reads its timbre. Uniform averages every note's timbre; a ±2
+  window cannot reach 3–10 frames back.
+- Token features are generic frame descriptors that keep pitch and timbre apart: the
+  frame's pitch as a point on the pitch circle (scaled by how pitched it is), the levels
+  of harmonics 2–5, log energy and log spectral centroid.
+- Chosen in Stage 3, replacing the melody (tension or resolution). The melody passed
+  the margin but failed the findability test (§3.4): its decisive note was found by the
+  very pitch that was its class, so the model detected one key's note and read its
+  absence as the other key. The **heartbeat** (S1 or S2?) failed Stage 0: a ±2-frame
+  window does as well as attention. Both stay in `domains/` as the record.
 - The pipeline writes each display example's waveform; the browser plays the whole clip
-  or the selected note alone with the Web Audio API, so a student can *hear* the
-  ambiguity.
+  or the selected frame alone with the Web Audio API.
 
 ### Image (2D, viewable): stars, galaxies and cosmic rays
 
@@ -102,15 +109,21 @@ and every change made to a generator, with its reason.
 
 ### Text (synthetic): which sense of an ambiguous word?
 
-- Eight ambiguous words, each with a natural and a human-made sense (crane, bank, bat,
-  mouse, seal, jaguar, python, spring), and three cue words per sense that belong to that
-  word alone (a crane has *feathers* or carries *cargo*). A 12-token sentence holds the
-  target word with one cue, three or four other ambiguous words each with a cue of an
-  independent sense, and filler. To read its own sense, the target must find its own cue.
-- With fewer competing words, a plain average works as a majority vote among the cues,
-  which the target's own cue usually wins; 3–4 competitors defeat it.
+- Six ambiguous words, each with **four senses**, one in each of four categories shared
+  by every word: music, sport, nature, money (*pitch* is sung, thrown, tapped from a pine
+  or made to investors; also *range*, *scale*, *bar*, *record*, *ring*). Three cue words per
+  sense belong to that word alone. A 12-token sentence holds the target word with one
+  cue, three or four other ambiguous words each with a cue of an independent sense, and
+  filler. To read its own sense, the target must find its own cue.
+- Four senses, not two (Stage 3): with two (crane: bird or machine) the word narrowed
+  the answer to a pair, and the model detected one sense's cue and read its absence as
+  the other. With every word covering all four categories, the word says nothing about
+  the class, so alone is at chance.
 - Word vectors come from a co-occurrence SVD over a separate background corpus, not from
-  a real language model. Sentences are bags of words, not grammatical; the display can
+  a real language model. Besides sentences about one sense of one word, the corpus has
+  sentences of one category across words ("choir tempo vinyl") and dictionary-style
+  sentences naming a word with cues of two senses; together they let the query find a
+  word's own cues and the value read their category. Sentences are bags of words, not grammatical; the display can
   order them more readably without changing the model, which ignores order.
 - Kept because students study LLMs later in the course.
 
@@ -162,14 +175,20 @@ Act 1 shows one set of tokens and the best each mode can do with them.
 For each candidate, train all four modes over 3 seeds and report held-out test accuracy
 (mean and spread) and the chance level. **A candidate passes only if attention beats both
 the uniform average and the local window by at least 15 percentage points** (comparing
-means). If no candidate for a domain passes, stop and report to the user rather than
+means), **and attention is findable**: in each class, in at least 80% of test examples,
+the tokens that decide the label get more than half of the weight the target puts on
+tokens other than itself (added in Stage 3, when 100%-accurate models turned out to read
+the absence of a cue rather than look at it; "other than itself" because an echo rightly
+matches itself as well as its source — `notes/stage3.md`). If no candidate for a domain passes, stop and report to the user rather than
 tuning until something passes. Any change made to a generator to sharpen the task is
 recorded with its reason. `uv run attention gate` writes `notes/stage0.json`;
 `notes/stage0.md` is the reading of it.
 
-**Done (27 December 2026).** Held-out test accuracy, attention vs the better of uniform
-and local window: music 100.0 vs 73.2 (+26.8), astro 93.9 vs 73.3 (+20.5), text 100.0 vs
-76.4 (+23.6). Heartbeat failed (−25.3).
+**Done (27 December 2026); revised in Stage 3 (28 December).** Held-out test accuracy,
+attention vs the better of uniform and local window, and findability (worst class):
+echoes 99.9 vs 45.4 (+54.5; 99%), astro 93.9 vs 73.3 (+20.5; 90%), text (four senses)
+97.1 vs 47.4 (+49.7; 91%). Failed: music (+26.8, but findable in only 42%), two-sense
+text (+23.6; 45%), heartbeat (−25.3).
 
 ---
 
@@ -262,7 +281,7 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
   pre-trained, Load random, Restore. **Provenance** always shown ("Pre-trained", "Random,
   seed N", "Modified from …"), as in `../nnintro`. A **Step** button takes one full-batch
   gradient step on $W_Q, W_K, W_V$ (readout held fixed) on the step batch, with a
-  three-stop learning rate (0.03, 0.1, 0.3; chosen from random W, where a step matters); the batch loss before and after is shown as numbers, not a
+  three-stop learning rate (0.03, 0.1, 0.3; text 0.003, 0.01, 0.03; chosen from random W, where a step matters); the batch loss before and after is shown as numbers, not a
   curve.
 - **Transformation** (center): $X W_Q \to Q$, $X W_K \to K$, $X W_V \to V$ updating
   live, above the Q/K plane (exact at $d_k = 2$), where points move as the weights change.
@@ -314,7 +333,7 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
 attention/
 ├── pyproject.toml, uv.lock, .python-version
 ├── src/attention/
-│   ├── domains/        # music.py, astro.py, text.py (+ heartbeat.py, kept as the
+│   ├── domains/        # echoes.py, astro.py, text.py (+ heartbeat.py, music.py, kept as the
 │   │                   #   Stage 0 record): seeded generators, display payloads
 │   ├── tokenize.py     # the task-agnostic content embeddings (PCA, co-occurrence SVD)
 │   ├── model.py        # the four context modes, readout
@@ -358,7 +377,7 @@ Each stage ends with its tests passing, a `notes/stageN.md`, and a summary to th
 Commits only when the user asks.
 
 - **Stage 0 — domain check (Python only). Done.** Four candidate generators, the four
-  modes, `attention gate`; music, astro and text chosen, $d$ settled, position dims
+  modes, `attention gate`; astro and text chosen (audio and text revised in Stage 3), $d$ settled, position dims
   dropped (`notes/stage0.md`).
 - **Stage 1 — pipeline and snapshot. Done.** Final training, random $W$, `export`,
   `publish`, `verify`. Browser `model/` (forward pass, the four modes, the break toggles,
@@ -427,7 +446,7 @@ The implementation departs from them deliberately:
 - $d = 8$ (16 for text) and $d_k = 2$, not $d = 64$; the plane views are exact.
 - Act 1 has four modes (Local window added); confidence figures come from trained
   readouts.
-- Domains are music, an astro field and text (no sensor telemetry); the image is
+- Domains are echoes, an astro field and text (no sensor telemetry); the image is
   generated, not a photograph.
 - Act 2 adds the break-the-math toggles; the stress test is labeled as random vectors.
 - Act 3 has no "Train 50 Steps" button, no loss curve and no objective dropdown; it has

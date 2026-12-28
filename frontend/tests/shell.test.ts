@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { envelope, parseWav } from "../src/model/wav";
+import { MODES } from "../src/model/types";
 import { DEFAULT_STATE, formatHash, parseHash, reduce, Store, type Bounds, type State } from "../src/state";
 import { grayLevels, type ImageExtras } from "../src/view/tokens/image";
 import type { AudioExtras } from "../src/view/tokens/audio";
@@ -20,8 +21,10 @@ describe("URL hash", () => {
       for (const act of [1, 2, 3] as const) {
         for (let example = 0; example < bounds.examples[domain]; example++) {
           for (const token of [null, 0, bounds.tokens[domain] - 1]) {
-            const s: State = { act, domain, example, token };
-            expect(parseHash(formatHash(s), bounds)).toEqual(s);
+            for (const mode of MODES) {
+              const s: State = { act, domain, example, token, mode };
+              expect(parseHash(formatHash(s), bounds)).toEqual(s);
+            }
           }
         }
       }
@@ -29,8 +32,15 @@ describe("URL hash", () => {
   });
 
   it("numbers examples and tokens from 1, as on screen", () => {
-    expect(formatHash({ act: 2, domain: "audio", example: 3, token: 6 })).toBe("#act2/audio/e4/t7");
-    expect(parseHash("#act2/audio/e4/t7", bounds)).toEqual({ act: 2, domain: "audio", example: 3, token: 6 });
+    expect(formatHash({ act: 2, domain: "audio", example: 3, token: 6, mode: "alone" })).toBe("#act2/audio/e4/t7");
+    expect(parseHash("#act2/audio/e4/t7", bounds)).toEqual({ act: 2, domain: "audio", example: 3, token: 6, mode: "alone" });
+  });
+
+  it("reads the parts after the domain by their form, so any may be left out", () => {
+    expect(parseHash("#act1/text/attention", bounds)).toEqual({ ...DEFAULT_STATE, domain: "text", mode: "attention" });
+    expect(parseHash("#act1/text/t5/e2", bounds)).toEqual({ ...DEFAULT_STATE, domain: "text", example: 1, token: 4 });
+    expect(formatHash({ ...DEFAULT_STATE, mode: "local" })).toBe("#act1/image/e1/local");
+    expect(parseHash("#act1/image/e1/softmax", bounds)).toEqual(DEFAULT_STATE);
   });
 
   it("falls back part by part on anything unreadable", () => {
@@ -45,14 +55,14 @@ describe("URL hash", () => {
 });
 
 describe("state rules", () => {
-  const s: State = { act: 2, domain: "audio", example: 3, token: 5 };
+  const s: State = { act: 2, domain: "audio", example: 3, token: 5, mode: "local" };
 
   it("a new domain starts at its first example, on the target", () => {
-    expect(reduce(s, { domain: "image" })).toEqual({ act: 2, domain: "image", example: 0, token: null });
+    expect(reduce(s, { domain: "image" })).toEqual({ act: 2, domain: "image", example: 0, token: null, mode: "local" });
   });
 
   it("a new example starts on its target; the act is kept", () => {
-    expect(reduce(s, { example: 4 })).toEqual({ act: 2, domain: "audio", example: 4, token: null });
+    expect(reduce(s, { example: 4 })).toEqual({ act: 2, domain: "audio", example: 4, token: null, mode: "local" });
   });
 
   it("switching act keeps domain, example and token", () => {
@@ -60,7 +70,7 @@ describe("state rules", () => {
   });
 
   it("a full state (from a hash) is taken as given", () => {
-    const t: State = { act: 1, domain: "text", example: 2, token: 4 };
+    const t: State = { act: 1, domain: "text", example: 2, token: 4, mode: "uniform" };
     expect(reduce(s, t)).toEqual(t);
   });
 

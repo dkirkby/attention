@@ -3,7 +3,7 @@
 import type { Domain, Example } from "../../model/types";
 
 export function tokenNoun(dom: Domain): string {
-  return dom.kind === "audio" ? "note" : dom.kind === "image" ? "patch" : "word";
+  return dom.kind === "audio" ? "frame" : dom.kind === "image" ? "patch" : "word";
 }
 
 export function tokenName(dom: Domain, ex: Example, j: number): string {

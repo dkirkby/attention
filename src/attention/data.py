@@ -16,7 +16,7 @@ from . import domains
 from .tokenize import PCA, WordVectors, positions
 
 SPLITS = {"train": (16000, 1), "val": (2000, 2), "test": (4000, 3), "display": (64, 4)}  # size, data seed
-CACHE_VERSION = 2  # bump when the cached arrays change shape or meaning
+CACHE_VERSION = 3  # bump when the cached arrays change shape or meaning (3: evidence masks E_*)
 
 
 @dataclass(frozen=True)
@@ -37,7 +37,7 @@ def dims(name: str, cfg: Config) -> int:
 
 
 def build(name: str, cfg: Config, cache: Path) -> dict[str, np.ndarray]:
-    """X, targets and labels per split (plus display payloads), cached as .npz.
+    """X, targets, labels and evidence masks per split (plus display payloads), cached as .npz.
 
     The cache key does not see generator constants: clear the cache after
     changing a generator.
@@ -63,6 +63,8 @@ def build(name: str, cfg: Config, cache: Path) -> dict[str, np.ndarray]:
         content = embed(b.feats)
         out[f"X_{s}"] = np.concatenate([content, np.broadcast_to(pos, (*content.shape[:2], cfg.p))], -1)
         out[f"t_{s}"], out[f"y_{s}"] = b.target, b.label
+        if hasattr(mod, "evidence"):  # which tokens decide the label (Stage 3's findability check)
+            out[f"E_{s}"] = mod.evidence(b)
     for k, v in raw["display"].extra.items():
         out[f"display_{k}"] = np.asarray(v)
     cache.mkdir(parents=True, exist_ok=True)

@@ -75,7 +75,9 @@ export interface Domain {
   chance: number;
   local: { radius: number; neighbours: number[][] };
   test_acc: Record<Mode, number>;
-  stage0: { margin: number; modes: Record<Mode, { mean: number; std: number }> };
+  // evidence, per class: share of test examples where the deciding tokens get more than
+  // half of the weight the target puts on other tokens (Stage 0's findability test)
+  stage0: { margin: number; evidence: number[]; modes: Record<Mode, { mean: number; std: number }> };
   params: { alone: ModeParams; uniform: ModeParams; local: ModeParams; attention: AttentionParams };
   random: AttentionWeights & { seed: number };
   examples: Example[];

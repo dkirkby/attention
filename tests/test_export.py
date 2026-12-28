@@ -66,8 +66,9 @@ def test_committed_snapshot_shape():
     for did in manifest["domains"]:
         dom = json.loads((SNAPSHOT / f"{did}.json").read_text())
         assert dom["d"] == (16 if did == "text" else 8) and dom["d_k"] == dom["d_v"] == 2
-        assert len(dom["examples"]) == 2 * export.N_PER_CLASS
-        assert sorted(e["label"] for e in dom["examples"]) == [0] * 4 + [1] * 4
+        assert len(dom["examples"]) == export.N_EXAMPLES
+        k = len(dom["classes"])  # balanced: the same number of examples per class
+        assert sorted(e["label"] for e in dom["examples"]) == sorted(list(range(k)) * (export.N_EXAMPLES // k))
         for ex in dom["examples"]:
             assert np.array(ex["X"]).shape == (dom["n"], dom["d"])
             assert len(ex["tokens"]) == dom["n"] and ex["evidence"]
