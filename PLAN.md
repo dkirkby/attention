@@ -33,13 +33,16 @@ By the end, a student can explain:
 
 - Three domains — audio (1D), image (2D), text — each with one classification task on a
   target token, trained offline in PyTorch.
-- One attention head, with explicit position dimensions in $X$.
+- One attention head. $X$ carries token content only: no position encoding.
 - Three Acts, presented by the instructor, one per learning outcome.
 - Editing $W_Q, W_K, W_V$ by hand, and taking **one** gradient step at a time.
 
 ### Out of scope, by decision
 
 - **Multi-head attention.** Left to the lecture and the Lecture 14 notebook.
+- **Position encodings.** Taught separately, after this tool. Stage 0 found that none
+  of the shipped domains needs them (`notes/stage0.md`); Act 3's Shuffle toggle shows
+  that attention alone ignores order, which is the lead-in.
 - **Training loops in the browser.** No "train N steps", no epoch counter, no loss
   curve. One step is a thing a reader does once and looks at, like an edit (`../nnintro`'s
   rule).
@@ -62,57 +65,66 @@ By the end, a student can explain:
 
 ## 2. Domains and the Stage 0 check
 
-Each domain is a sequence of $n$ tokens (8–16) with one **target token** whose class
+Each domain is a sequence of $n$ tokens (12–16) with one **target token** whose class
 cannot be decided from the token alone, but can be from specific context elsewhere in the
-sequence. Each has a preferred candidate and a fallback; Stage 0 (§3.4) decides which
-ships.
+sequence. Stage 0 (§3.4) chose which candidate ships; `notes/stage0.md` has the numbers
+and every change made to a generator, with its reason.
 
-### Audio (1D, playable)
+### Audio (1D, playable): musical tension and resolution
 
-- **Preferred: heartbeat.** A phonocardiogram-like clip; tokens are frames; the target is
-  an ambiguous beat (e.g. S1 vs S2, or normal vs premature). *Risk:* the rhythm is so
-  regular that a local window or a uniform average may do as well as attention.
-- **Fallback: musical tension and resolution.** Tokens are notes or chords; the target
-  note's function depends on the key, set by a few key-defining notes anywhere in the
-  phrase, among distractors. *Risk:* a uniform pitch-class average is close to classic
-  key-finding, so the key-defining notes must be sparse.
-- The pipeline writes each display example's waveform (mono, low sample rate, ~2 s); the
-  browser plays the whole clip or the selected token's frame alone with the Web Audio API,
-  so a student can *hear* the ambiguity.
+- A melody of 16 equal notes (0.2 s each, 8 kHz). The target note has pitch class $P$;
+  the melody is in the key of $P$ (resolution: $P$ is the tonic) or the key a fourth
+  above (tension: $P$ is the dominant). The two scales differ in one pitch class, and
+  exactly one note, anywhere in the melody, carries it; the rest are shared notes that
+  say nothing about the key.
+- Tokens are notes; token features are a normalised chroma vector and log energy.
+- The preferred candidate, a **heartbeat** (is this sound S1 or S2?), failed Stage 0 as
+  suspected: the evidence is the timing of the neighbouring sounds, and a ±2-frame
+  window does as well as attention.
+- The pipeline writes each display example's waveform; the browser plays the whole clip
+  or the selected note alone with the Web Audio API, so a student can *hear* the
+  ambiguity.
 
-### Image (2D, viewable)
+### Image (2D, viewable): stars, galaxies and cosmic rays
 
-- **Preferred: astronomical field of stars and galaxies.** A 32×32 field split into a
-  4×4 grid of 8×8 patches. The target patch holds a faint compact source: star or small
-  galaxy? The objects are physically uncorrelated, so the link is the **seeing**: the
-  point-spread function (PSF) is shared within an image and varies between images. The
-  target must attend to the *other stars*, wherever they are, to learn the PSF — as real
-  surveys do. Alone, the seeing is unknown; a uniform average is diluted by the galaxies;
-  a local window misses stars that are far away.
-- **Fallback: aerial/satellite scene**, generated procedurally: a gray patch is a road,
-  a roof or a parking lot depending on context. *Risk:* mostly local context.
-- The pipeline writes the pixel arrays; the browser draws them on a canvas with the patch
-  grid overlaid.
+- A 32×32 sky field split into a 4×4 grid of 8×8 patches, at most one object per patch.
+  The target patch holds a compact source, fainter than the reference stars: star or
+  small galaxy? The objects are physically uncorrelated, so the link is the **seeing**:
+  the point-spread function (PSF) is shared within an image and varies between images.
+  The target must attend to the *bright stars*, wherever they are, to learn the PSF — as
+  real surveys do. Alone, the seeing is unknown; a local window usually misses the stars.
+- **Cosmic-ray hits** (0–4 per image: sharp pixels the seeing never blurs) and galaxies
+  of widely varying brightness are what defeat a uniform average: without them, the one
+  bright star dominates the image's mean and an average reads the seeing off it.
+- Token features are **asinh(pixels / 10)**, the stretch astronomers display images
+  with; the browser draws the same stretch on a canvas with the patch grid overlaid.
+- The aerial/satellite fallback was not needed.
 
-### Text (synthetic)
+### Text (synthetic): which sense of an ambiguous word?
 
-- A small vocabulary (~40 words) and template sentences of 8–12 tokens. The target is an
-  ambiguous word ("crane": bird or machine; "bank": river or money) whose sense is set by
-  one cue word anywhere in the sentence, among distractors. Embeddings are learned by the
-  pipeline, not taken from a real language model.
+- Eight ambiguous words, each with a natural and a human-made sense (crane, bank, bat,
+  mouse, seal, jaguar, python, spring), and three cue words per sense that belong to that
+  word alone (a crane has *feathers* or carries *cargo*). A 12-token sentence holds the
+  target word with one cue, three or four other ambiguous words each with a cue of an
+  independent sense, and filler. To read its own sense, the target must find its own cue.
+- With fewer competing words, a plain average works as a majority vote among the cues,
+  which the target's own cue usually wins; 3–4 competitors defeat it.
+- Word vectors come from a co-occurrence SVD over a separate background corpus, not from
+  a real language model. Sentences are bags of words, not grammatical; the display can
+  order them more readably without changing the model, which ignores order.
 - Kept because students study LLMs later in the course.
 
 ---
 
 ## 3. Model and pipeline
 
-### 3.1 Shared dimensions
+### 3.1 Dimensions
 
-- $d \approx 8$, of which $p$ are **position dimensions** (fixed sinusoids: 1D index for
-  audio and text, row and column for the image). Stage 0 settles $d$ and $p$.
-- $d_k = d_v = 2$. The Q/K plane views are then **exact**, not projections, and each $W$
-  is an 8×2 grid a student can edit cell by cell. If a domain cannot pass Stage 0 at
-  $d_k = 2$, it may use a larger $d_k$, and its plane views are labeled as projections.
+- $d = 8$ for audio and image, **$d = 16$ for text**: 8 words × 2 senses do not fit in
+  8 dimensions (`notes/stage0.md`). All of $d$ is token content; there are no position
+  dimensions.
+- $d_k = d_v = 2$ everywhere. The Q/K plane views are then **exact**, not projections,
+  and each $W$ is a grid a student can edit cell by cell: 8×2, or 16×2 for text.
 
 ### 3.2 One architecture, four kinds of context
 
@@ -123,20 +135,23 @@ $\alpha$:
 1. **Alone:** $\alpha_t = $ one-hot at $t$.
 2. **Uniform average:** $\alpha_{tj} = 1/n$.
 3. **Local window:** learned weights per relative offset within a fixed neighborhood
-   (±1 in a sequence, 3×3 in the grid), normalized: a convolution, the realistic local
-   alternative.
+   (±2 in a sequence, 3×3 in the grid), normalized: a convolution, the realistic local
+   alternative. Stage 0 also tried ±1, which is weaker everywhere.
 4. **Attention:** $\alpha_t = \text{softmax}(q_t K^T / \sqrt{d_k})$ with
    $Q = X W_Q$, $K = X W_K$.
 
-Each mode is trained separately, with its own $W_V$ and readout, so Act 1 shows the best
-each mode can do.
+Each mode is trained separately, with its own $W_V$ and readout, on the **same $X$**, so
+Act 1 shows one set of tokens and the best each mode can do with them.
 
 ### 3.3 Training
 
 - Target-token cross-entropy, one objective per domain, the same task in Stage 0, Act 1
   and Act 3.
-- The content embedding (the patch, frame or word embedding) is learned jointly, then
-  frozen: the browser receives $X$ directly.
+- The content embedding is **task-agnostic**, fitted once per domain before any mode is
+  trained: whitened PCA of the token features (audio, image), or a co-occurrence (PPMI)
+  SVD over a background corpus (text). An embedding trained with a mode could learn to
+  zero out distractors before averaging, which would make "uniform average" a different
+  model from the one Act 1 describes. The browser receives $X$ directly.
 - The snapshot ships, per domain, a **pre-trained** $W_Q, W_K, W_V$ and readout, and a
   **random** $W_Q, W_K, W_V$ (seed recorded; the readout is kept).
 - torch pinned at the lectures repo's version, as `../cnndemo` does. Seeding uses
@@ -147,15 +162,14 @@ each mode can do.
 For each candidate, train all four modes over 3 seeds and report held-out test accuracy
 (mean and spread) and the chance level. **A candidate passes only if attention beats both
 the uniform average and the local window by at least 15 percentage points** (comparing
-means). Per domain, ship the preferred candidate if it passes, else the fallback. If
-neither passes, stop and report to the user rather than tuning until something passes.
-Any change made to a generator to sharpen the task is recorded with its reason.
+means). If no candidate for a domain passes, stop and report to the user rather than
+tuning until something passes. Any change made to a generator to sharpen the task is
+recorded with its reason. `uv run attention gate` writes `notes/stage0.json`;
+`notes/stage0.md` is the reading of it.
 
-Stage 0 also records whether each domain needs its position dimensions (accuracy with
-them zeroed), and the final $d$ and $p$.
-
-Results go to `notes/stage0.json` (written by script) and `notes/stage0.md` (the
-reading of it).
+**Done (27 December 2026).** Held-out test accuracy, attention vs the better of uniform
+and local window: music 100.0 vs 73.2 (+26.8), astro 93.9 vs 73.3 (+20.5), text 100.0 vs
+76.4 (+23.6). Heartbeat failed (−25.3).
 
 ---
 
@@ -166,11 +180,11 @@ The pipeline and the browser communicate through one committed snapshot,
 hand. `README.md` documents its schema; changing it means changing both halves and the
 README. Outline:
 
-- **Manifest:** schema version, torch version, seeds, $d$, $p$, $d_k$, $d_v$, the
-  domains, and file hashes.
-- **Per domain:** id, display name, kind (audio, image, text), class names, chance level,
-  token layout ($n$; grid shape for the image), the Stage 0 accuracies, the local-window
-  definition.
+- **Manifest:** schema version, torch version, seeds, $d_k$, $d_v$, the domains, and
+  file hashes.
+- **Per domain:** id, display name, kind (audio, image, text), $d$, class names, chance
+  level, token layout ($n$; grid shape for the image), the Stage 0 accuracies, the
+  local-window definition.
 - **Display examples** (about 8 per domain): the raw payload (pixel array, waveform file,
   or words), $X$ ($n \times d$), the target index and the true label.
 - **Parameters:** pre-trained and random $W_Q, W_K, W_V$; the readout for each mode; the
@@ -202,10 +216,9 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
   into the row of embedding bars $X_1 \dots X_n$. Short, click-triggered only, and off under
   `prefers-reduced-motion`.
 - Each domain has a **token view** used across Acts: the image canvas with numbered
-  patches; the audio waveform/spectrogram strip with frame boundaries and play buttons
-  (whole clip, selected token); text chips. Below it, the $X$ bars, with the position
-  dimensions drawn as a distinct band. Clicking a token selects it; the default is the
-  target.
+  patches; the audio waveform/spectrogram strip with note boundaries and play buttons
+  (whole clip, selected note); text chips. Below it, the $X$ bars. Clicking a token
+  selects it; the default is the target.
 
 ### 5.2 Act 1 — the problem attention solves (mockup: `screenshot1.jpeg`)
 
@@ -241,7 +254,8 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
 
 ### 5.4 Act 3 — what is learned (mockup: `screenshot3.jpeg`)
 
-- **Parameters** (left): $W_Q, W_K, W_V$ as editable 8×2 heatmap grids. Buttons: Load
+- **Parameters** (left): $W_Q, W_K, W_V$ as editable heatmap grids (8×2; 16×2 for
+  text). Buttons: Load
   pre-trained, Load random, Restore. **Provenance** always shown ("Pre-trained", "Random,
   seed N", "Modified from …"), as in `../nnintro`. A **Step** button takes one full-batch
   gradient step on $W_Q, W_K, W_V$ (readout held fixed) on the step batch, with a
@@ -253,10 +267,10 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
   - **Next example:** loads another example from the same domain. $W$ is shown locked
     and unchanged; $\alpha$ pulses as recomputed. Switching domain loads *that* domain's
     own $W$: the shared thing is the formula, not the weights.
-  - **Shuffle tokens:** permutes the token contents while the position band stays with
-    the slot. With position dimensions on, the result changes; with them off, $\alpha$ and
-    $Z$ permute exactly with the tokens and the target's prediction is unchanged
-    (permutation equivariance — why position encodings exist).
+  - **Shuffle tokens:** permutes the tokens. $\alpha$ and $Z$ permute exactly with them
+    and the target's prediction is unchanged: attention alone does not know the order
+    (permutation equivariance). One line points to position encodings as the fix, taught
+    next.
   - A takeaway: only $W_Q, W_K, W_V$ are stored; $\alpha$ is computed fresh for every
     input.
 
@@ -295,8 +309,10 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
 attention/
 ├── pyproject.toml, uv.lock, .python-version
 ├── src/attention/
-│   ├── domains/        # audio.py, image.py, text.py: seeded generators, display payloads
-│   ├── model.py        # embedding, the four context modes, readout
+│   ├── domains/        # music.py, astro.py, text.py (+ heartbeat.py, kept as the
+│   │                   #   Stage 0 record): seeded generators, display payloads
+│   ├── tokenize.py     # the task-agnostic content embeddings (PCA, co-occurrence SVD)
+│   ├── model.py        # the four context modes, readout
 │   ├── gate.py         # Stage 0: four modes x 3 seeds -> notes/stage0.json
 │   ├── train.py        # final models, random W
 │   ├── export.py       # snapshot + golden fixtures
@@ -336,9 +352,9 @@ attention/
 Each stage ends with its tests passing, a `notes/stageN.md`, and a summary to the user.
 Commits only when the user asks.
 
-- **Stage 0 — domain check (Python only).** The five candidate generators, the four
-  modes, `attention gate`. Settle the three domains, $d$ and $p$. Show the user
-  `notes/stage0.json` before going on.
+- **Stage 0 — domain check (Python only). Done.** Four candidate generators, the four
+  modes, `attention gate`; music, astro and text chosen, $d$ settled, position dims
+  dropped (`notes/stage0.md`).
 - **Stage 1 — pipeline and snapshot.** Final training, random $W$, `export`, `publish`,
   `verify`. Browser `model/` (forward pass, the four modes, the break toggles, the
   gradient) checked against the golden fixtures.
@@ -369,14 +385,15 @@ Commits only when the user asks.
   - the scaling stress test at $d_k = 512$ with scaling off gives a near-one-hot softmax,
     and with scaling on keeps entropy high;
   - Next example changes $X, Q, K, V, \alpha$ and leaves $W$ deep-equal;
-  - shuffle with position off permutes $\alpha$ and $Z$ exactly;
+  - Shuffle permutes $\alpha$ and $Z$ exactly and leaves the target's prediction
+    unchanged;
   - **no non-finite value** in any trace across every domain × mode × break toggle.
 - **No automated browser tests**: no Playwright, no visual regression.
 
 ### Manual QA checklist (run by the user)
 
-- [ ] Each domain loads; the token view, $X$ bars and position band render; audio plays
-      for the whole clip and for one token.
+- [ ] Each domain loads; the token view and $X$ bars render; audio plays for the whole
+      clip and for one note; the image shows the asinh stretch.
 - [ ] Domain, example and token stay in sync across the three tabs; the URL hash
       restores a state on reload.
 - [ ] Light and dark themes: every semantic color reads the same, and selection is a
@@ -388,7 +405,7 @@ Commits only when the user asks.
       its term and changes the prediction; the stress test is labeled as random vectors.
 - [ ] Act 3: editing a cell updates $Q, K, V$, the plane and the prediction; provenance
       updates; Step lowers the shown loss; Next example leaves $W$ unchanged; Shuffle
-      behaves as described with position on and off.
+      permutes $\alpha$ with the tokens and leaves the prediction unchanged.
 - [ ] Keyboard: tabs, sliders, radio cards and grid cells are reachable and operable.
 - [ ] Nothing animates without a click; reduced-motion turns the collapse off.
 
@@ -400,11 +417,11 @@ Commits only when the user asks.
 The implementation departs from them deliberately:
 
 - Light and dark themes, not dark only.
-- $d \approx 8$ and $d_k = 2$, not $d = 64$; the plane views are exact.
+- $d = 8$ (16 for text) and $d_k = 2$, not $d = 64$; the plane views are exact.
 - Act 1 has four modes (Local window added); confidence figures come from trained
   readouts.
-- Domains are audio, image and text (no sensor telemetry); the image is an astro field
-  or an aerial scene, not a photograph.
+- Domains are music, an astro field and text (no sensor telemetry); the image is
+  generated, not a photograph.
 - Act 2 adds the break-the-math toggles; the stress test is labeled as random vectors.
 - Act 3 has no "Train 50 Steps" button, no loss curve and no objective dropdown; it has
   one-step gradients, provenance, Next example and Shuffle tokens. "Swap Domain" loads
@@ -414,11 +431,8 @@ The implementation departs from them deliberately:
 
 ---
 
-## 11. To revisit after Stage 0
+## 11. Still to settle
 
-- Which audio and image candidates passed, and with what margins.
-- Final $d$, $p$, and whether any domain needed $d_k > 2$.
-- Whether each domain really uses its position dimensions (and so what Shuffle shows
-  there).
 - The learning-rate stops for Step.
-- Audio sample rate and the snapshot's total size.
+- The snapshot's total size, with music at 8 kHz.
+- A readable display order for the text domain's bag-of-words sentences.
