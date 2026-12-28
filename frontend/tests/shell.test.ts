@@ -1,0 +1,120 @@
+// The DOM-free parts of the shell: the state rules, the URL hash, the WAV
+// reader and the sky field's display stretch.
+
+import { describe, expect, it } from "vitest";
+import { envelope, parseWav } from "../src/model/wav";
+import { DEFAULT_STATE, formatHash, parseHash, reduce, Store, type Bounds, type State } from "../src/state";
+import { grayLevels, type ImageExtras } from "../src/view/tokens/image";
+import type { AudioExtras } from "../src/view/tokens/audio";
+import { domains, readBytes } from "./load";
+
+const byId = Object.fromEntries(domains.map((d) => [d.id, d]));
+const bounds: Bounds = {
+  examples: { audio: byId.audio.examples.length, image: byId.image.examples.length, text: byId.text.examples.length },
+  tokens: { audio: byId.audio.n, image: byId.image.n, text: byId.text.n },
+};
+
+describe("URL hash", () => {
+  it("round-trips every state the shell can reach", () => {
+    for (const domain of ["audio", "image", "text"] as const) {
+      for (const act of [1, 2, 3] as const) {
+        for (let example = 0; example < bounds.examples[domain]; example++) {
+          for (const token of [null, 0, bounds.tokens[domain] - 1]) {
+            const s: State = { act, domain, example, token };
+            expect(parseHash(formatHash(s), bounds)).toEqual(s);
+          }
+        }
+      }
+    }
+  });
+
+  it("numbers examples and tokens from 1, as on screen", () => {
+    expect(formatHash({ act: 2, domain: "audio", example: 3, token: 6 })).toBe("#act2/audio/e4/t7");
+    expect(parseHash("#act2/audio/e4/t7", bounds)).toEqual({ act: 2, domain: "audio", example: 3, token: 6 });
+  });
+
+  it("falls back part by part on anything unreadable", () => {
+    expect(parseHash("", bounds)).toEqual(DEFAULT_STATE);
+    expect(parseHash("#act9/audio/e3", bounds)).toEqual({ ...DEFAULT_STATE, domain: "audio", example: 2 });
+    expect(parseHash("#act1/audio/e0", bounds).example).toBe(0); // e0 is not a screen number: falls back
+    expect(parseHash("#act3/video/e2/t3", bounds)).toEqual({ ...DEFAULT_STATE, act: 3 });
+    expect(parseHash("#act1/text/e99/t3", bounds)).toEqual({ ...DEFAULT_STATE, domain: "text", token: 2 });
+    expect(parseHash("#act1/text/e2/t13", bounds)).toEqual({ ...DEFAULT_STATE, domain: "text", example: 1 }); // text has 12 words
+    expect(parseHash("#act1/text/e2/t0", bounds).token).toBeNull();
+  });
+});
+
+describe("state rules", () => {
+  const s: State = { act: 2, domain: "audio", example: 3, token: 5 };
+
+  it("a new domain starts at its first example, on the target", () => {
+    expect(reduce(s, { domain: "image" })).toEqual({ act: 2, domain: "image", example: 0, token: null });
+  });
+
+  it("a new example starts on its target; the act is kept", () => {
+    expect(reduce(s, { example: 4 })).toEqual({ act: 2, domain: "audio", example: 4, token: null });
+  });
+
+  it("switching act keeps domain, example and token", () => {
+    expect(reduce(s, { act: 3 })).toEqual({ ...s, act: 3 });
+  });
+
+  it("a full state (from a hash) is taken as given", () => {
+    const t: State = { act: 1, domain: "text", example: 2, token: 4 };
+    expect(reduce(s, t)).toEqual(t);
+  });
+
+  it("the store notifies only on a change, with its cause", () => {
+    const store = new Store(s);
+    const seen: string[] = [];
+    store.subscribe((n, p, cause) => seen.push(`${p.act}->${n.act}:${cause}`));
+    store.set({ act: 2 });
+    store.set({ act: 1 }, "hash");
+    expect(seen).toEqual(["2->1:hash"]);
+  });
+});
+
+describe("audio payload", () => {
+  const pcmOf = (ex: (typeof byId.audio.examples)[number]) => {
+    const bytes = readBytes(`public/data/${(ex.payload as unknown as AudioExtras).wav}`);
+    return parseWav(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+  };
+  const peak = (x: Float32Array) => Math.max(...Array.from(x, Math.abs));
+
+  it("one gain for every clip, so loudness compares: the loudest peaks at 0.9", () => {
+    const peaks = byId.audio.examples.map((ex) => peak(pcmOf(ex).samples));
+    expect(Math.max(...peaks)).toBeCloseTo(0.9, 3);
+  });
+
+  for (const ex of byId.audio.examples) {
+    it(`${ex.id}: the WAV holds one slot of samples per note`, () => {
+      const pay = ex.payload as unknown as AudioExtras;
+      const pcm = pcmOf(ex);
+      expect(pcm.sampleRate).toBe(pay.sample_rate);
+      expect(pcm.samples.length).toBe(pay.samples_per_token * byId.audio.n);
+      expect(peak(pcm.samples)).toBeLessThanOrEqual(0.9 + 1e-4);
+      const { lo, hi } = envelope(pcm.samples, 640);
+      expect(Math.max(...hi)).toBeCloseTo(Math.max(...pcm.samples), 6);
+      expect(Math.min(...lo)).toBeCloseTo(Math.min(...pcm.samples), 6);
+    });
+  }
+
+  it("rejects a file that is not 16-bit mono PCM", () => {
+    expect(() => parseWav(new ArrayBuffer(44))).toThrow(/not a WAV/);
+  });
+});
+
+describe("sky field display", () => {
+  it("uses the full gray range and keeps the pixel order", () => {
+    for (const ex of byId.image.examples) {
+      const pay = ex.payload as unknown as ImageExtras;
+      const g = grayLevels(pay.pixels, pay.stretch);
+      expect(g.length).toBe(pay.pixels.length * pay.pixels[0].length);
+      expect(Math.max(...g)).toBe(255);
+      // monotone: a brighter pixel is never drawn darker
+      const flat = pay.pixels.flat();
+      const order = flat.map((_, i) => i).sort((a, b) => flat[a] - flat[b]);
+      for (let i = 1; i < order.length; i++) expect(g[order[i]]).toBeGreaterThanOrEqual(g[order[i - 1]]);
+    }
+  });
+});

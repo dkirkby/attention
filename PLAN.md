@@ -210,7 +210,8 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
   summary (e.g. "16 tokens · d = 8 · target: patch 11"). The domain, display example and
   selected token are **shared across tabs**.
 - **URL state:** the hash carries act, domain, example and token (e.g.
-  `#act2/audio/e3/t7`), so lecture slides can link straight to a state.
+  `#act2/audio/e4/t7`), so lecture slides can link straight to a state. The hash uses
+  the numbers shown on screen: example 4 of 8, token 7, both counted from 1.
 - **Light and dark themes**, following the system, with a toggle.
 - **Vector collapse animation:** on a domain switch, the raw tokens briefly collapse
   into the row of embedding bars $X_1 \dots X_n$. Short, click-triggered only, and off under
@@ -280,14 +281,16 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
 
 ## 6. Visual system
 
-- **Semantic colors**, identical in prose, equations, grids and plots:
-  $X$ slate (`#64748B` / `#94A3B8`), $Q$ and $W_Q$ coral (`#F97316` / `#EF4444`), $K$ and
-  $W_K$ teal (`#14B8A6` / `#10B981`), $V$ and $W_V$ amber (`#F59E0B` / `#EAB308`),
-  $\alpha$ and softmax violet (`#6366F1` / `#8B5CF6`). Amber means only $V$ here.
+- **Semantic colors**, identical in prose, equations, grids and plots (light / dark):
+  $X$ slate (`#64748b` / `#94a3b8`), $Q$ and $W_Q$ coral-red (`#ec4647` / `#f0606f`),
+  $K$ and $W_K$ teal (`#00b0a8` / `#00a8a0`), $V$ and $W_V$ amber (`#f2a600` / `#d28e05`),
+  $\alpha$ and softmax violet (`#6a4ce2` / `#9887ef`). Amber means only $V$ here.
+  Validated in Stage 2, all pairs, both themes (`notes/stage2.md`): the mockup's orange
+  coral was indistinguishable from amber even with full color vision, so $Q$ moved
+  toward red. In light mode $K$ and $V$ sit below 3:1 on the surface, so every $K$ or $V$
+  mark carries a label or a value.
 - **Selection is a neutral glow** (ink in light mode, white in dark), never a hue. The
   Act 3 padlock is neutral ink, not gold.
-- Validate all five hues with the dataviz skill's palette validator in **both themes**,
-  including color-vision deficiency; adjust only those that fail, and record the result.
 - Weight grids use a diverging map per matrix, tinted by that matrix's hue; signs and
   values are also shown as numbers, never by color alone.
 - Every diagram has a keyboard path and ARIA labels; sliders and tabs work from the
@@ -360,8 +363,9 @@ Commits only when the user asks.
 - **Stage 1 — pipeline and snapshot. Done.** Final training, random $W$, `export`,
   `publish`, `verify`. Browser `model/` (forward pass, the four modes, the break toggles,
   the gradient) checked against the golden fixtures (`notes/stage1.md`).
-- **Stage 2 — shell.** Tabs, domain selector, shared state and URL hash, themes, palette
-  validation, token views with audio playback, $X$ bars, the collapse animation.
+- **Stage 2 — shell. Done.** Tabs, domain selector and example stepper, shared state and
+  URL hash, themes, palette validation, token views with audio playback, $X$ bars, the
+  collapse animation (`notes/stage2.md`).
 - **Stage 3 — Act 1.**
 - **Stage 4 — Act 2.**
 - **Stage 5 — Act 3.**

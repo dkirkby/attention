@@ -1,0 +1,262 @@
+/* Theme tokens, as in ../nnintro: defined once on :root and redefined for dark
+   mode, so a theme change repaints without a re-render. The toggle sets
+   data-theme, which wins over the system setting both ways.
+
+   Semantic colors (PLAN.md §6), validated with the dataviz palette validator,
+   all pairs, both themes, both surfaces; results in notes/stage2.md. In light
+   mode K and V sit below 3:1 on the surface, so every K or V mark carries a
+   label or a value (the relief rule). Selection is never a hue: it is the
+   neutral --glow. */
+:root {
+  color-scheme: light dark;
+  --surface: oklch(99% 0.004 250);
+  --surface-2: oklch(96% 0.006 250);
+  --surface-3: oklch(92% 0.008 250);
+  --ink: oklch(22% 0.02 250);
+  --ink-dim: oklch(47% 0.02 250);
+  --line: oklch(88% 0.01 250);
+  --x: #64748b;
+  --q: #ec4647;
+  --k: #00b0a8;
+  --v: #f2a600;
+  --alpha: #6a4ce2;
+  --glow: oklch(22% 0.02 250);
+  --glow-soft: oklch(22% 0.02 250 / 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface: oklch(19% 0.012 250);
+    --surface-2: oklch(24% 0.014 250);
+    --surface-3: oklch(29% 0.016 250);
+    --ink: oklch(94% 0.01 250);
+    --ink-dim: oklch(72% 0.015 250);
+    --line: oklch(34% 0.015 250);
+    --x: #94a3b8;
+    --q: #f0606f;
+    --k: #00a8a0;
+    --v: #d28e05;
+    --alpha: #9887ef;
+    --glow: #ffffff;
+    --glow-soft: rgb(255 255 255 / 0.35);
+  }
+}
+
+:root[data-theme="dark"] {
+  --surface: oklch(19% 0.012 250);
+  --surface-2: oklch(24% 0.014 250);
+  --surface-3: oklch(29% 0.016 250);
+  --ink: oklch(94% 0.01 250);
+  --ink-dim: oklch(72% 0.015 250);
+  --line: oklch(34% 0.015 250);
+  --x: #94a3b8;
+  --q: #f0606f;
+  --k: #00a8a0;
+  --v: #d28e05;
+  --alpha: #9887ef;
+  --glow: #ffffff;
+  --glow-soft: rgb(255 255 255 / 0.35);
+}
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 0 16px 32px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+main { max-width: 1320px; margin: 0 auto; }
+
+h1 { font-size: 1.3rem; margin: 0; }
+h2 { font-size: 1rem; margin: 0 0 10px; letter-spacing: 0.01em; }
+
+.subtitle, .summary, .question, .status, .stream-caption, .stream-arrow, .placeholder {
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+}
+
+button {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--ink-dim); }
+button[aria-pressed="true"], button[aria-selected="true"] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--glow); outline-offset: 2px; }
+
+/* ---- header ---------------------------------------------------------- */
+
+.top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+.brand .subtitle { margin: 0; }
+.tabs { display: flex; gap: 6px; }
+.tab { padding: 7px 14px; }
+.theme-toggle { justify-self: end; }
+
+.domain-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.seg-group { display: flex; gap: 4px; }
+.example-stepper { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.step { padding: 3px 10px; }
+.example-label { min-width: 8.5em; text-align: center; }
+.summary { margin: 0; flex: 1 1 320px; }
+
+/* ---- acts and panels --------------------------------------------------- */
+
+.act-head { padding: 14px 0 10px; }
+.act-head h2 { font-size: 1.1rem; margin: 0; }
+.question { margin: 2px 0 0; }
+
+.panels { display: grid; gap: 14px; align-items: start; }
+.panels-act1 { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
+.panels-act2 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.panels-act2 .panel-stream { grid-column: 1 / -1; }
+.panels-act3 { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
+.panels-act3 .panel-stream { grid-column: 1 / -1; }
+
+.panel {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px 14px;
+  min-width: 0;
+}
+.panel h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-dim); }
+.placeholder { margin: 0; font-style: italic; }
+
+/* ---- the token stream ------------------------------------------------------ */
+
+.stream { display: grid; justify-items: center; gap: 6px; }
+.token-view { display: flex; justify-content: center; width: 100%; }
+.stream-controls { display: flex; gap: 8px; align-items: center; min-height: 0; }
+.stream-controls:empty { display: none; }
+.stream-arrow { margin: 0; }
+.stream-caption { margin: 0; font-variant-numeric: tabular-nums; }
+.xbars-wrap { width: 100%; max-width: 640px; }
+
+/* A token is a button: the keyboard path and the ARIA come for free. Marks are
+   neutral: the target is a dashed outline, the selection a solid glow. */
+.token {
+  position: relative;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+}
+.token.is-target { outline: 2px dashed var(--ink-dim); outline-offset: -2px; z-index: 1; }
+.token.is-selected { outline: 2px solid var(--glow); outline-offset: -2px; box-shadow: 0 0 0 4px var(--glow-soft); z-index: 2; }
+.token.is-selected.is-target { outline-style: solid; }
+.token[aria-pressed="true"] { box-shadow: 0 0 0 4px var(--glow-soft); }
+.token:focus-visible { outline: 3px solid var(--glow); outline-offset: -3px; }
+
+.tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.tag-target { border: 1.5px dashed var(--ink-dim); }
+.tag-selected { border: 1.5px solid var(--glow); }
+
+/* image: the field, upscaled without smoothing, patches over it */
+.tokens-image { position: relative; width: var(--field); height: var(--field); }
+.field { width: 100%; height: 100%; image-rendering: pixelated; display: block; border-radius: 4px; }
+.patch-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--cols), 1fr); }
+.patch-grid .token { border: 1px solid rgb(255 255 255 / 0.18); }
+.patch-grid .token-label {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font-size: 0.7rem;
+  color: #fff;
+  text-shadow: 0 0 3px #000, 0 0 2px #000;
+}
+.patch-grid .token.is-target, .patch-grid .token.is-selected { outline-color: #fff; }
+.patch-grid .token.is-selected { box-shadow: 0 0 0 4px rgb(255 255 255 / 0.45); }
+
+/* audio: the waveform, one note per column */
+.tokens-audio { position: relative; width: min(100%, var(--wave-w)); height: calc(var(--wave-h) + 22px); }
+.wave-strip { position: absolute; left: 0; top: 0; width: 100%; height: var(--wave-h); }
+.wave { stroke: var(--x); stroke-width: 1; fill: none; }
+.playhead { stroke: var(--ink); stroke-width: 1.5; }
+.note-row { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--cols), 1fr); }
+.note-row .token { border-left: 1px solid var(--line); }
+.note-row .token:first-child { border-left-color: transparent; }
+.note-row .token-label { position: absolute; bottom: 2px; left: 0; right: 0; font-size: 0.75rem; text-align: center; }
+
+/* text: word chips */
+.tokens-text { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 640px; }
+.tokens-text .token {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+/* the embedding bars: one column vector per token */
+.xbars { display: block; width: 100%; height: auto; }
+.xcol { cursor: pointer; }
+.xcol-box { fill: var(--surface); stroke: var(--line); }
+.xcol-axis { stroke: var(--line); }
+.xbar { fill: var(--x); }
+.xbar-cap { stroke: var(--ink); stroke-width: 2; }
+.xcol-label { fill: var(--ink-dim); font-size: 11px; }
+.xcol.is-target .xcol-box { stroke: var(--ink-dim); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.xcol.is-selected .xcol-box { stroke: var(--glow); stroke-width: 2; stroke-dasharray: none; filter: drop-shadow(0 0 3px var(--glow-soft)); }
+.xcol.is-selected .xcol-label { fill: var(--ink); font-weight: 600; }
+
+/* the collapse animation's stand-ins */
+.ghost {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--x);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 0.8rem;
+  overflow: hidden;
+  transform-origin: center;
+}
+.ghost canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+
+@media (max-width: 1100px) {
+  .top { grid-template-columns: 1fr auto; }
+  .tabs { grid-column: 1 / -1; grid-row: 2; }
+  .panels-act1, .panels-act3 { grid-template-columns: 1fr 1fr; }
+  .panels-act1 .panel-stream { grid-column: 1 / -1; }
+  .panels-act2 { grid-template-columns: 1fr 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

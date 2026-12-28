@@ -1,21 +1,39 @@
-// Stage 1 placeholder: proves the snapshot loads and validates through
-// BASE_URL in dev and in the built site. Stage 2 replaces it with the shell.
+// Entry: load and validate the snapshot, then build the shell around one
+// session state kept in step with the URL hash.
 
-import { attentionTrace } from "./model/attention";
+import "./styles.css";
 import { loadSnapshot } from "./model/snapshot";
+import type { Domain } from "./model/types";
+import { DOMAIN_IDS, formatHash, parseHash, Store, type Bounds, type DomainId } from "./state";
+import { mountActs } from "./view/acts";
+import { buildShell } from "./view/shell";
+import { Stream } from "./view/stream";
 
-const app = document.getElementById("app")!;
+const root = document.getElementById("app")!;
 
 loadSnapshot()
-  .then(({ manifest, domains }) => {
-    const rows = domains.map((dom) => {
-      const ex = dom.examples[0];
-      const tr = attentionTrace(dom.params.attention, ex.X, ex.target);
-      const pred = dom.classes[tr.probs.indexOf(Math.max(...tr.probs))];
-      return `<li><b>${dom.title}</b>: ${dom.n} tokens, d = ${dom.d}; example ${ex.id} → ${pred} (true: ${dom.classes[ex.label]})</li>`;
-    });
-    app.innerHTML = `<h1>Attention Explorer</h1><p>Snapshot schema ${manifest.schema_version}, torch ${manifest.torch}.</p><ul>${rows.join("")}</ul>`;
+  .then(({ domains }) => {
+    const byId = new Map<string, Domain>(domains.map((d) => [d.id, d]));
+    const per = (f: (d: Domain) => number) =>
+      Object.fromEntries(DOMAIN_IDS.map((id) => [id, f(byId.get(id)!)])) as Record<DomainId, number>;
+    const bounds: Bounds = { examples: per((d) => d.examples.length), tokens: per((d) => d.n) };
+
+    const store = new Store(parseHash(location.hash, bounds));
+    const shell = buildShell(store, byId);
+    const stream = new Stream(store, byId);
+    mountActs(shell, stream, store);
+    root.replaceWith(shell.el);
+
+    // The hash follows the state without adding history entries (a lecture
+    // clicks a lot); a pasted or edited hash sets the state.
+    const write = () => {
+      const want = formatHash(store.get());
+      if (location.hash !== want) history.replaceState(null, "", want);
+    };
+    store.subscribe(write);
+    write();
+    addEventListener("hashchange", () => store.set(parseHash(location.hash, bounds), "hash"));
   })
   .catch((err: unknown) => {
-    app.textContent = `Could not load the snapshot: ${String(err)}`;
+    root.textContent = `Could not load the snapshot: ${String(err)}`;
   });
