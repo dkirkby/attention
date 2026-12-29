@@ -134,8 +134,13 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .panels-act1 { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); }
 .panels-act2 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .panels-act2 .panel-stream { grid-column: 1 / 3; }
-.panels-act3 { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
-.panels-act3 .panel-stream { grid-column: 1 / -1; }
+/* Act 3: the stream beside the proof (both are about the input), then the
+   parameters beside what they transform */
+.panels-act3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+.panels-act3 .act3-stream { grid-column: 1 / 3; grid-row: 1; }
+.panels-act3 .act3-proof { grid-column: 3; grid-row: 1 / 3; }
+.panels-act3 .act3-params { grid-column: 1; grid-row: 2; }
+.panels-act3 .act3-transform { grid-column: 2; grid-row: 2; }
 
 .panel {
   background: var(--surface-2);
@@ -386,6 +391,63 @@ svg.heat { display: block; width: 100%; height: auto; margin: 0 auto; }
 .zmark { fill: var(--surface); stroke: var(--ink); stroke-width: 2.5; }
 .vlabel-z { font-style: italic; }
 
+/* ---- Act 3 ------------------------------------------------------------ */
+
+.provenance { margin: 0 0 8px; font-weight: 600; font-size: 0.85rem; }
+.padlock { color: var(--ink); }
+.btn-row, .step-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wgrids { display: flex; gap: 10px; justify-content: space-between; margin-top: 12px; }
+.wgrid { flex: 1; min-width: 0; text-align: center; }
+.wgrid-title { font-size: 1.05rem; }
+.wgrid-dim { font-size: 0.72rem; color: var(--ink-dim); margin-bottom: 4px; }
+.wgrid-cells { display: grid; gap: 2px; }
+.wcell {
+  width: 100%;
+  min-width: 0;
+  padding: 2px 2px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.wcell.is-selected { border-color: var(--glow); box-shadow: 0 0 0 1px var(--glow); }
+.cell-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 0.82rem; }
+.cell-row input { flex: 1; min-width: 0; }
+.cell-out { min-width: 4em; text-align: right; font-variant-numeric: tabular-nums; }
+.lr-group { display: flex; gap: 8px; font-size: 0.82rem; margin-right: auto; }
+.lr { display: inline-flex; gap: 2px; align-items: center; font-variant-numeric: tabular-nums; }
+.step-btn { font-weight: 600; }
+
+.mats { display: grid; gap: 6px; justify-items: center; }
+.mat-row { display: flex; gap: 10px; align-items: flex-start; justify-content: center; }
+.mat-eq { font-size: 0.85rem; }
+.mat-block { margin: 0; display: grid; gap: 4px; justify-items: center; }
+.mat-block figcaption { font-size: 0.85rem; }
+.mat-op { align-self: center; color: var(--ink-dim); }
+svg.mat { display: block; overflow: visible; }
+.fill-x { fill: var(--x); }
+.fill-q { fill: var(--q); }
+.fill-k { fill: var(--k); }
+.fill-v { fill: var(--v); }
+svg.qkplane { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto; overflow: visible; }
+.qdot { fill: var(--q); opacity: 0.55; }
+.qdot-target { opacity: 1; }
+.kdot { fill: var(--k); stroke: var(--surface); stroke-width: 1.5; cursor: pointer; opacity: 0.9; }
+.kdot.is-selected { stroke: var(--glow); stroke-width: 2.5; }
+.term-x { color: var(--x); }
+
+svg.alpha-row, svg.shuffle { display: block; width: 100%; height: auto; margin-top: 6px; overflow: visible; }
+.abar-alpha { fill: var(--alpha); }
+.perm-link { stroke: var(--alpha); stroke-width: 1.2; opacity: 0.7; }
+.lock-line { font-weight: 600; }
+.act3-proof h3:not(:first-child) { margin-top: 16px; }
+.act3-proof button { margin: 4px 0 2px; }
+@keyframes pulse { 0% { opacity: 0.25; } 100% { opacity: 1; } }
+.pulse { animation: pulse 0.6s ease-out; }
+
 /* the collapse animation's stand-ins */
 .ghost {
   position: fixed;
@@ -406,7 +468,11 @@ svg.heat { display: block; width: 100%; height: auto; margin: 0 auto; }
 @media (max-width: 1100px) {
   .top { grid-template-columns: 1fr auto; }
   .tabs { grid-column: 1 / -1; grid-row: 2; }
-  .panels-act1, .panels-act3 { grid-template-columns: 1fr 1fr; }
+  .panels-act1 { grid-template-columns: 1fr 1fr; }
+  .panels-act3 { grid-template-columns: 1fr 1fr; }
+  .panels-act3 .act3-stream { grid-column: 1 / -1; grid-row: auto; }
+  .panels-act3 .act3-params, .panels-act3 .act3-transform { grid-column: auto; grid-row: auto; }
+  .panels-act3 .act3-proof { grid-column: 1 / -1; grid-row: auto; }
   .panels-act1 .panel-stream { grid-column: 1 / -1; }
   .panels-act2 { grid-template-columns: 1fr 1fr; }
   .panels-act2 .panel-stream, .panels-act2 .panel-banner { grid-column: 1 / -1; }

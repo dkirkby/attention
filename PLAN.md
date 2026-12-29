@@ -392,7 +392,9 @@ Commits only when the user asks.
 - **Stage 4 — Act 2. Done.** KaTeX banner with hover-linking, the four pipeline cards,
   the stress test, a draggable score and the break toggles (one at a time); stream and
   banner share the first row (`notes/stage4.md`).
-- **Stage 5 — Act 3.**
+- **Stage 5 — Act 3. Done.** Editable W grids with provenance, Load/Restore, one-step
+  gradient; X W → Q, K, V and the Q/K plane; Next example and Shuffle as measured proofs
+  (`notes/stage5.md`).
 - **Stage 6 — publish.** README schema, `CLAUDE.md`, `pages.yml`; the user runs the
   manual QA checklist. Creating the GitHub repo and pushing only when the user asks.
 
@@ -465,5 +467,5 @@ The implementation departs from them deliberately:
 ## 11. Still to settle
 
 - A readable display order for the text domain's bag-of-words sentences.
-- Step from pre-trained W changes nothing visible in audio and text (loss ≈ 0): Act 3
-  should invite starting from random or edited W.
+- ~~Step from pre-trained W changes nothing visible~~: Act 3 now says so and invites
+  loading random weights (Stage 5).

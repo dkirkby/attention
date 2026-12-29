@@ -33,7 +33,7 @@ const FRAMES: Record<Act, Frame> = {
   3: {
     title: "Act 3 · What is learned",
     question: "Only three small matrices are stored. Everything else is computed fresh for each input.",
-    panels: [{ title: "The token stream" }, { title: "Parameters", stage: 5 }, { title: "Transformation", stage: 5 }, { title: "Proof", stage: 5 }],
+    panels: [{ title: "The token stream" }, { title: "Parameters" }, { title: "Transformation" }, { title: "Proof" }],
   },
 };
 
