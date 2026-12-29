@@ -24,10 +24,10 @@ const FRAMES: Record<Act, Frame> = {
     question: "How does the target decide which tokens matter? Follow one query through the equation.",
     panels: [
       { title: "The token stream" },
-      { title: "1. Match", stage: 4 },
-      { title: "2. Scale", stage: 4 },
-      { title: "3. Normalize", stage: 4 },
-      { title: "4. Mix", stage: 4 },
+      { title: "1. Match" },
+      { title: "2. Scale" },
+      { title: "3. Normalize" },
+      { title: "4. Mix" },
     ],
   },
   3: {

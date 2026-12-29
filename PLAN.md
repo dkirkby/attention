@@ -324,8 +324,8 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
 
 - **Pipeline:** `uv` project, Python 3.12, `pyproject.toml` + `uv.lock`, torch pinned,
   pytest. No linter or formatter, matching the siblings.
-- **Frontend:** plain Vite + TypeScript (no React, no Tailwind), d3 for plots, KaTeX for
-  equations, vitest. **Exact pinned versions** in `package.json`. Ask before adding any
+- **Frontend:** plain Vite + TypeScript (no React, no Tailwind), plain SVG for plots (d3
+  turned out unnecessary), KaTeX 0.19.1 for equations, vitest. **Exact pinned versions** in `package.json`. Ask before adding any
   dependency, naming it and its size.
 
 ### Layout
@@ -389,7 +389,9 @@ Commits only when the user asks.
 - **Stage 3 — Act 1. Done.** The findability test added to the gate; audio rebuilt as
   echoes and text as four senses per word; the context simulator, arcs and prediction
   panel (`notes/stage3.md`).
-- **Stage 4 — Act 2.**
+- **Stage 4 — Act 2. Done.** KaTeX banner with hover-linking, the four pipeline cards,
+  the stress test, a draggable score and the break toggles (one at a time); stream and
+  banner share the first row (`notes/stage4.md`).
 - **Stage 5 — Act 3.**
 - **Stage 6 — publish.** README schema, `CLAUDE.md`, `pages.yml`; the user runs the
   manual QA checklist. Creating the GitHub repo and pushing only when the user asks.
