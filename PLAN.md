@@ -349,9 +349,9 @@ attention/
     ├── public/data/    # the committed snapshot
     ├── src/
     │   ├── model/      # no DOM: types.ts, snapshot.ts, attention.ts, gradient.ts,
-    │   │               #   stress.ts (scaling demo), prng.ts
+    │   │               #   stress.ts (scaling demo), prng.ts, context.ts, act2.ts, act3.ts
     │   ├── state.ts    # the one session state + URL hash
-    │   └── view/       # shell, token views, act1/, act2/, act3/, colors.ts
+    │   └── view/       # shell, acts, stream, act1.ts, act2.ts, act3.ts, tokens/, svg.ts
     └── tests/          # vitest
 ```
 
@@ -395,8 +395,9 @@ Commits only when the user asks.
 - **Stage 5 — Act 3. Done.** Editable W grids with provenance, Load/Restore, one-step
   gradient; X W → Q, K, V and the Q/K plane; Next example and Shuffle as measured proofs
   (`notes/stage5.md`).
-- **Stage 6 — publish.** README schema, `CLAUDE.md`, `pages.yml`; the user runs the
-  manual QA checklist. Creating the GitHub repo and pushing only when the user asks.
+- **Stage 6 — publish.** README schema, `CLAUDE.md`, `pages.yml`, done
+  (`notes/stage6.md`). Still to do: the user runs the manual QA checklist; the GitHub
+  repository is created and pushed only when the user asks.
 
 ---
 
@@ -425,22 +426,38 @@ Commits only when the user asks.
 
 ### Manual QA checklist (run by the user)
 
-- [ ] Each domain loads; the token view and $X$ bars render; audio plays for the whole
-      clip and for one note; the image shows the asinh stretch.
-- [ ] Domain, example and token stay in sync across the three tabs; the URL hash
-      restores a state on reload.
+Run on the deployed site, or on `npm run dev` at <http://localhost:5173/attention/>.
+
+- [ ] Each domain loads, and its token view and $X$ bars render.
+  - [ ] Audio plays for the whole clip and for one frame. Each echo reads `(F4)` beside
+        its source `F4`.
+  - [ ] The sky image shows the asinh stretch.
+- [ ] Domain, example and token stay in sync across the three tabs, and the URL hash
+      restores a state on reload (try `#act1/audio/e2/attention`, `#act2/text/e3/t5`).
 - [ ] Light and dark themes: every semantic color reads the same, and selection is a
       neutral glow.
-- [ ] Act 1: the four modes change the arcs, the $\alpha$ bars and the prediction; the
-      Stage 0 accuracies are shown.
-- [ ] Act 2: hover-linking works both ways; the compass matches the score heatmap;
-      dragging a score keeps $\sum \alpha = 1$ and updates stage 4; each break toggle marks
-      its term and changes the prediction; the stress test is labeled as random vectors.
-- [ ] Act 3: editing a cell updates $Q, K, V$, the plane and the prediction; provenance
-      updates; Step lowers the shown loss; Next example leaves $W$ unchanged; Shuffle
-      permutes $\alpha$ with the tokens and leaves the prediction unchanged.
-- [ ] Keyboard: tabs, sliders, radio cards and grid cells are reachable and operable.
-- [ ] Nothing animates without a click; reduced-motion turns the collapse off.
+- [ ] Act 1: each of the four mode cards changes the arcs, the α bars and the prediction.
+      Every card shows its test accuracy against chance. Text e5 under attention says it
+      is one of the exceptions.
+- [ ] Act 2:
+  - [ ] Hover-linking works both ways (terms and chips ↔ cards).
+  - [ ] The compass matches the score heatmap, and clicking a key anywhere selects it.
+  - [ ] Dragging a score keeps Σα = 1 and updates card 4. The drag resets when the key
+        changes.
+  - [ ] Each break toggle strikes out its term and recomputes the prediction.
+  - [ ] The stress test is labeled as random vectors.
+- [ ] Act 3:
+  - [ ] Editing a cell (typing, ↑/↓, slider) updates $Q, K, V$, the plane and the
+        prediction, and the provenance updates.
+  - [ ] Load random, then Step, lowers the shown loss; at pre-trained the hint says a step
+        changes little.
+  - [ ] Next example says W is unchanged; Shuffle shows the weights moving with their
+        tokens and the prediction unchanged.
+  - [ ] Switching domain shows that domain's own weights.
+- [ ] Keyboard: tabs, the example stepper, the stream's arrow keys, radio cards, sliders,
+      toggles and grid cells are reachable and operable.
+- [ ] Nothing animates without a click, and reduced motion turns the collapse and the
+      pulse off.
 
 ---
 

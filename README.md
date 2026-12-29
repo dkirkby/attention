@@ -1,8 +1,24 @@
 # Attention Explorer
 
 An interactive explorer of self-attention for UCI's *Neural Networks and Deep Learning*
-course (Unit 4). `PLAN.md` is the design; `notes/stageN.md` record what each stage
-measured and where it changed the plan.
+course (Unit 4): <https://dkirkby.github.io/attention/>. `PLAN.md` is the design;
+`notes/stageN.md` record what each stage measured and where it changed the plan.
+
+Three Acts, as tabs, over three domains: echoes (audio), a sky field (image) and
+ambiguous words (text).
+
+- **Act 1, why attention:** the target token alone is ambiguous. Compare four ways to
+  gather context: alone, a uniform average, a local window, and attention. Each has its
+  own trained readout and held-out test accuracy.
+- **Act 2, the math:** the target's query is followed through
+  `softmax(QKᵀ/√dₖ)V`. Includes a scaling stress test on random vectors, a draggable
+  score, and three "break the math" toggles.
+- **Act 3, what is learned:** edit W_Q, W_K and W_V, or take one gradient step. Then
+  check that W stays fixed across inputs while α is recomputed, and that shuffling the
+  tokens permutes α exactly.
+
+The URL hash holds the state, so a link reopens a view, for example
+`#act1/audio/e2/attention` or `#act2/text/e3/t5`. Examples and tokens count from 1.
 
 ## Commands
 
@@ -21,6 +37,10 @@ npm run typecheck
 npm run build                # -> frontend/dist, served under /attention/
 ```
 
+Pushing `main` deploys: `.github/workflows/pages.yml` runs `npm ci`, `npm test` and
+`npm run build` and publishes `frontend/dist`. No Python runs in CI, so the site shows the
+committed snapshot.
+
 `data/` is working output and is not committed. The snapshot in `frontend/public/data`
 is committed and written only by `publish`; never edit it by hand.
 
@@ -36,6 +56,7 @@ all three together. Matrices are row-major and use the `x @ W` convention.
 
 | field | meaning |
 |---|---|
+| `schema_version` | the snapshot schema version, as in the manifest |
 | `id`, `candidate`, `title`, `summary`, `kind` | which domain (`audio` = echoes, `image` = astro, `text`) |
 | `d`, `d_k`, `d_v`, `n` | embedding size (8; 16 for text), 2, 2, tokens per example |
 | `layout`, `shape` | `seq` with `[n]`, or `grid` with `[rows, cols]` |
@@ -44,10 +65,13 @@ all three together. Matrices are row-major and use the `x @ W` convention.
 | `test_acc` | held-out test accuracy (%) of each shipped mode |
 | `stage0` | Stage 0's mean ± spread over 3 seeds per mode, the margin, and `evidence`: per class, the share of test examples whose deciding tokens get more than half of the weight off the target |
 | `params.{alone,uniform,local,attention}` | `W_V` `[d][d_v]`, `readout` (`W1` `[d+d_v][hidden]`, `b1`, `W2` `[hidden][classes]`, `b2`); attention adds `W_Q`, `W_K` `[d][d_k]`; local adds `offset_logits` |
-| `random` | a seeded random `W_Q`, `W_K`, `W_V` (Act 3's "Load random"; the readout is kept) |
+| `random` | `seed` and a seeded random `W_Q`, `W_K`, `W_V` (Act 3's "Load random"; the readout is kept) |
 | `examples[]` | `id`, `X` `[n][d]`, `target`, `label`, `tokens` (labels), `evidence` (the deciding tokens), `payload`; image and audio add `token_kind` |
 | `step` | a 256-example training batch (`X`, `t`, `y`) and the domain's three learning-rate stops `lr` |
 | `display` | image only: the asinh `stretch` |
+
+Token labels: image `#1`…`#16`; audio the note that starts in the frame (`F4`), an echo
+as its pitch in parentheses (`(F4)`), or `·` for silence; text the word itself.
 
 Payloads: audio `{wav, sample_rate, samples_per_token}` (16-bit mono WAV under
 `audio/`); image `{pixels [32][32], stretch, patch}` (raw pixels; display

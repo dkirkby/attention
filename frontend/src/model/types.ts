@@ -47,7 +47,7 @@ export interface Example {
   label: number;
   tokens: string[];
   evidence: number[]; // where the deciding context is (for display after the fact)
-  token_kind?: string[]; // image only
+  token_kind?: string[]; // image and audio: what each token holds ("star", "clarinet F4", "echo of F4")
   payload?: Record<string, unknown>;
 }
 
