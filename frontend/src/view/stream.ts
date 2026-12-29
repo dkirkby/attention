@@ -1,10 +1,15 @@
 // The token stream, used across Acts: the domain's own token view (sky field,
-// melody, or sentence) above the row of embedding bars X_1 … X_n. Clicking a
+// sound clip, or sentence) above the row of embedding bars X_1 … X_n. Clicking a
 // token or its bar selects it; the arrow keys move the selection. There is one
 // instance; each Act mounts it where its layout wants it.
+//
+// An Act may give the stream a row of weights onto the target (its α); the
+// stream then draws them as arcs over the token view, from each token to the
+// target, width and opacity growing with the weight, and the target's weight on
+// itself as a ring. The numbers themselves are in the Act's own panel.
 
 import type { Domain, Example } from "../model/types";
-import type { Cause, State, Store } from "../state";
+import type { Act, Cause, State, Store } from "../state";
 import { h, s, fmt } from "./dom";
 import { audioBackdrop, loadPcm, Player, wavePath, WAVE_H, WAVE_W, type AudioExtras } from "./tokens/audio";
 import { drawField, imageBackdrop, patchCanvas } from "./tokens/image";
@@ -18,6 +23,9 @@ const ROW = 7; // vertical pitch of one component
 // every other bar. Longer bars are clipped and capped; the tooltip has the value.
 const SCALE_QUANTILE = 0.98;
 const PAD = 6;
+const ARC_MIN = 0.01; // weights below this draw no arc (they are still in the Act's numbers)
+
+export type ArcSource = (st: State) => number[] | null;
 
 export class Stream {
   readonly el: HTMLElement;
@@ -31,6 +39,8 @@ export class Stream {
   private player = new Player();
   private shown: { domain: string; example: number } | null = null;
   private maxAbs = new Map<string, number>();
+  private arcs = s("svg", { class: "arcs", "aria-hidden": "true" });
+  private arcSources = new Map<Act, ArcSource>();
 
   constructor(
     private store: Store,
@@ -47,6 +57,15 @@ export class Stream {
     );
     store.subscribe((st, prev, cause) => this.update(st, prev, cause));
     this.update(store.get(), null, "init");
+    // Arcs are drawn in the token view's own pixels, so redraw whenever it changes
+    // size, including when the stream moves into a newly shown Act.
+    new ResizeObserver(() => this.drawArcs()).observe(this.view);
+  }
+
+  /** The weights an Act wants drawn as arcs while it is showing. */
+  setArcSource(act: Act, fn: ArcSource): void {
+    this.arcSources.set(act, fn);
+    this.drawArcs();
   }
 
   private dom(st: State): Domain {
@@ -63,6 +82,7 @@ export class Stream {
       this.shown = { domain: st.domain, example: st.example };
     }
     this.mark(dom, ex, st);
+    this.drawArcs();
     if (cause === "click" && prev && prev.domain !== st.domain) this.collapse(dom);
   }
 
@@ -127,6 +147,7 @@ export class Stream {
         { type: "button", class: "token", tabindex: -1, "aria-label": tokenName(dom, ex, j) },
         h("span", { class: "token-label" }, tokenLabel(ex, j)),
       );
+      if (ex.token_kind) b.title = ex.token_kind[j];
       b.addEventListener("click", () => this.store.set({ token: j === ex.target ? null : j }));
       layer.append(b);
       this.buttons.push(b);
@@ -134,6 +155,8 @@ export class Stream {
     layer.setAttribute("role", "group");
     layer.setAttribute("aria-label", `${n} ${tokenNoun(dom)}s; arrow keys move the selection`);
     layer.addEventListener("keydown", (e) => this.key(e, dom, ex));
+    this.arcs.setAttribute("class", `arcs arcs-${dom.kind}`);
+    this.view.append(this.arcs);
 
     this.buildBars(dom, ex);
   }
@@ -222,6 +245,56 @@ export class Stream {
       ` ${t}`,
       sel === ex.target ? " · selected" : h("span", {}, " · ", h("span", { class: "tag tag-selected" }, "selected"), ` ${tokenName(dom, ex, sel)}`),
     );
+  }
+
+  // ---- arcs -----------------------------------------------------------------
+
+  private drawArcs(): void {
+    const st = this.store.get();
+    const alpha = this.arcSources.get(st.act)?.(st) ?? null;
+    this.arcs.replaceChildren();
+    this.view.classList.toggle("has-arcs", alpha !== null);
+    if (!alpha || !this.buttons.length) return;
+    const box = this.view.getBoundingClientRect();
+    if (!box.width) return; // hidden: the ResizeObserver redraws once shown
+    const dom = this.dom(st);
+    const ex = dom.examples[st.example];
+    const seq = dom.layout === "seq";
+    this.arcs.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+    // seq: arcs leave from the top of each token and bow upward; grid: centre to centre
+    const at = this.buttons.map((b) => {
+      const r = b.getBoundingClientRect();
+      return { x: r.left - box.left + r.width / 2, y: seq ? r.top - box.top : r.top - box.top + r.height / 2 };
+    });
+    const t = ex.target;
+    const peak = Math.max(...alpha);
+    const order = alpha.map((_, j) => j).sort((i, j) => alpha[i] - alpha[j]);
+    for (const j of order) {
+      const a = alpha[j];
+      if (a < ARC_MIN) continue;
+      const style = `stroke-width:${(1 + 8 * a).toFixed(2)};opacity:${(0.35 + 0.65 * (a / peak)).toFixed(3)}`;
+      if (j === t) {
+        this.arcs.append(s("circle", { class: "arc arc-self", cx: at[t].x, cy: at[t].y, r: seq ? 9 : 12, style }));
+        continue;
+      }
+      const p = at[j];
+      const q = at[t];
+      const dx = q.x - p.x;
+      const dy = q.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      let cx: number;
+      let cy: number;
+      if (seq) {
+        cx = (p.x + q.x) / 2;
+        cy = Math.min(p.y, q.y) - Math.min(70, 14 + 0.22 * dist);
+      } else {
+        const bow = 0.22 * dist; // perpendicular, always to the left of the direction of travel
+        cx = (p.x + q.x) / 2 - (dy / dist) * bow;
+        cy = (p.y + q.y) / 2 + (dx / dist) * bow;
+      }
+      this.arcs.append(s("path", { class: "arc", d: `M${p.x.toFixed(1)} ${p.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${q.x.toFixed(1)} ${q.y.toFixed(1)}`, style }));
+      this.arcs.append(s("circle", { class: "arc-dot", cx: p.x, cy: p.y, r: (2.5 + 3 * a).toFixed(2), style: `opacity:${(0.35 + 0.65 * (a / peak)).toFixed(3)}` }));
+    }
   }
 
   // ---- the collapse animation ---------------------------------------------

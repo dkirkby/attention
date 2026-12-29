@@ -5,6 +5,7 @@ import "./styles.css";
 import { loadSnapshot } from "./model/snapshot";
 import type { Domain } from "./model/types";
 import { DOMAIN_IDS, formatHash, parseHash, Store, type Bounds, type DomainId } from "./state";
+import { mountAct1 } from "./view/act1";
 import { mountActs } from "./view/acts";
 import { buildShell } from "./view/shell";
 import { Stream } from "./view/stream";
@@ -21,7 +22,8 @@ loadSnapshot()
     const store = new Store(parseHash(location.hash, bounds));
     const shell = buildShell(store, byId);
     const stream = new Stream(store, byId);
-    mountActs(shell, stream, store);
+    const bodies = mountActs(shell, stream, store);
+    mountAct1(bodies[1][1], bodies[1][2], store, byId, stream);
     root.replaceWith(shell.el);
 
     // The hash follows the state without adding history entries (a lecture

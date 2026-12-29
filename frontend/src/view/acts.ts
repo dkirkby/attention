@@ -1,6 +1,6 @@
-// The three Acts' frames. Stage 2 gives each its heading and panel layout, with
-// the shared token stream mounted in its first panel; Stages 3–5 fill in the
-// rest (PLAN.md §5.2–5.4).
+// The three Acts' frames: each Act's heading and panel layout, with the shared
+// token stream mounted in its first panel. A panel with a stage number is still
+// a placeholder; the others are filled by their Act's view (PLAN.md §5.2–5.4).
 
 import { ACTS, type Act, type Store } from "../state";
 import { h } from "./dom";
@@ -17,7 +17,7 @@ const FRAMES: Record<Act, Frame> = {
   1: {
     title: "Act 1 · The problem attention solves",
     question: "One token alone is ambiguous. Which other tokens should it read, and how much of each?",
-    panels: [{ title: "The token stream" }, { title: "Context simulator", stage: 3 }, { title: "Prediction", stage: 3 }],
+    panels: [{ title: "The token stream" }, { title: "Context simulator" }, { title: "Prediction" }],
   },
   2: {
     title: "Act 2 · The formula",
@@ -37,16 +37,19 @@ const FRAMES: Record<Act, Frame> = {
   },
 };
 
-export function mountActs(shell: Shell, stream: Stream, store: Store): void {
+/** Builds the frames; returns each Act's panel bodies, in FRAMES order. */
+export function mountActs(shell: Shell, stream: Stream, store: Store): Record<Act, HTMLElement[]> {
   const slots = {} as Record<Act, HTMLElement>;
+  const bodies = {} as Record<Act, HTMLElement[]>;
   for (const a of ACTS) {
     const f = FRAMES[a];
     const panels = f.panels.map((p, i) => {
       const body = h("div", { class: "panel-body" });
       if (i === 0) slots[a] = body;
-      else body.append(h("p", { class: "placeholder" }, `Built in Stage ${p.stage}.`));
+      else if (p.stage) body.append(h("p", { class: "placeholder" }, `Built in Stage ${p.stage}.`));
       return h("article", { class: `panel${i === 0 ? " panel-stream" : ""}` }, h("h2", {}, p.title), body);
     });
+    bodies[a] = panels.map((el) => el.querySelector(".panel-body") as HTMLElement);
     shell.panels[a].append(
       h("header", { class: "act-head" }, h("h2", {}, f.title), h("p", { class: "question" }, f.question)),
       h("div", { class: `panels panels-act${a}` }, ...panels),
@@ -58,4 +61,5 @@ export function mountActs(shell: Shell, stream: Stream, store: Store): void {
   };
   store.subscribe(place);
   place();
+  return bodies;
 }

@@ -193,7 +193,11 @@ def _tolists(o):
 
 
 def _echo_tokens(disp: dict, i: int) -> tuple[list[str], list[str]]:
-    """Per frame: a short label (the note that starts there, "echo", or "·") and a longer kind."""
+    """Per frame: a short label and a longer kind.
+
+    The label is the note that starts there ("F4"), an echo's pitch in parentheses
+    ("(F4)": the pitch it shares with its source), or "·" for silence.
+    """
     onset, echo = disp["display_onset_of"][i], disp["display_echo_of"][i]
     pitch, timbre = disp["display_pitch"][i], disp["display_timbre"][i]
     note = lambda j: f"{NOTE_NAMES[pitch[j]]}4"  # noqa: E731  (MIDI 60 + pitch class)
@@ -204,7 +208,7 @@ def _echo_tokens(disp: dict, i: int) -> tuple[list[str], list[str]]:
             parts.append(f"{echoes.SPEC.classes[timbre[onset[f]]]} {note(onset[f])}")
         if echo[f] >= 0:
             parts.append(f"echo of {note(echo[f])}")
-        labels.append(note(onset[f]) if onset[f] >= 0 else "echo" if echo[f] >= 0 else "·")
+        labels.append(note(onset[f]) if onset[f] >= 0 else f"({note(echo[f])})" if echo[f] >= 0 else "·")
         kinds.append(" + ".join(parts) or "silence")
     return labels, kinds
 

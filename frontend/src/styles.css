@@ -131,7 +131,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .question { margin: 2px 0 0; }
 
 .panels { display: grid; gap: 14px; align-items: start; }
-.panels-act1 { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
+.panels-act1 { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); }
 .panels-act2 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .panels-act2 .panel-stream { grid-column: 1 / -1; }
 .panels-act3 { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
@@ -231,6 +231,68 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .xcol.is-target .xcol-box { stroke: var(--ink-dim); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .xcol.is-selected .xcol-box { stroke: var(--glow); stroke-width: 2; stroke-dasharray: none; filter: drop-shadow(0 0 3px var(--glow-soft)); }
 .xcol.is-selected .xcol-label { fill: var(--ink); font-weight: 600; }
+
+/* α arcs over the token view: violet, the α hue. Over the always-dark sky field
+   they take the dark-theme violet, the step validated against a dark surface. */
+.token-view { position: relative; }
+.token-view.has-arcs:has(.tokens-audio), .token-view.has-arcs:has(.tokens-text) { padding-top: 64px; }
+.arcs { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 3; }
+.arc { fill: none; stroke: var(--alpha); stroke-linecap: round; }
+.arc-dot { fill: var(--alpha); }
+.arcs-image .arc { stroke: #9887ef; }
+.arcs-image .arc-dot { fill: #9887ef; }
+.note-row .token-label { font-size: 0.68rem; }
+
+/* ---- Act 1 ------------------------------------------------------------ */
+
+.where { margin: 0 0 10px; font-size: 0.85rem; }
+.mode-cards { display: grid; gap: 8px; }
+.mode-card {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.mode-card:hover { border-color: var(--ink-dim); }
+.mode-card.is-chosen { border-color: var(--glow); box-shadow: 0 0 0 1px var(--glow), 0 0 0 4px var(--glow-soft); }
+.mode-card input { margin: 3px 0 0; accent-color: var(--ink); }
+.mode-body { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.mode-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.mode-name { font-weight: 600; }
+.mode-acc { font-size: 0.78rem; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.mode-how, .mode-pred { margin: 0; font-size: 0.82rem; }
+.mode-how { color: var(--ink-dim); }
+.verdict { font-size: 0.78rem; margin-left: 4px; }
+.verdict.is-wrong { font-weight: 600; }
+
+/* test accuracy: a neutral meter with a tick at chance */
+.meter { position: relative; display: block; height: 4px; border-radius: 2px; background: var(--surface-3); }
+.meter-fill { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--ink-dim); }
+.meter-chance { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
+
+.panel-body h3 { font-size: 0.85rem; margin: 0 0 6px; }
+.panel-body h3:not(:first-child) { margin-top: 14px; }
+.weights, .probs { display: grid; gap: 4px; }
+.wrow, .prow { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(60px, 1fr) 3.2em; gap: 8px; align-items: center; font-size: 0.82rem; }
+.wlabel, .plabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wval { text-align: right; font-variant-numeric: tabular-nums; }
+.wrow.is-evidence .wlabel { font-weight: 600; }
+.wrest { margin: 2px 0 0; font-size: 0.78rem; color: var(--ink-dim); }
+.prow.is-pred .plabel { font-weight: 600; }
+.truth { color: var(--ink-dim); font-weight: 400; }
+.hbar { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--surface-3); overflow: hidden; }
+.hbar > span { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+.hbar-alpha > span { background: var(--alpha); }
+.hbar-prob > span { background: var(--ink-dim); }
+.evidence { margin: 8px 0 0; font-size: 0.82rem; }
+.tag-evidence { border: 1.5px solid var(--ink-dim); }
+.miss { font-weight: 600; }
+.takeaway { margin: 14px 0 0; padding: 8px 10px; border-left: 3px solid var(--alpha); background: var(--surface); border-radius: 0 6px 6px 0; font-size: 0.85rem; }
+.rate { margin: 8px 0 0; font-size: 0.78rem; color: var(--ink-dim); }
 
 /* the collapse animation's stand-ins */
 .ghost {

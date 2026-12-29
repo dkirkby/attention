@@ -108,11 +108,56 @@ From random $W$, text now overshoots at 0.1 (loss 4.00 → 4.68) and diverges at
   - vitest: 82. New ones cover the Act 1 context traces against the goldens and the
     findability claim.
 
-## Act 1 (in progress)
+## Act 1
 
 - **State:** Act 1's context mode is in the shared state and the URL hash
   (`#act1/image/e1/attention`). Hash parts after the domain are read by their form, so
-  any can be left out.
+  any can be left out. The mode defaults to Alone, where the story starts.
 - **Model:** `model/context.ts` gives each mode's α onto the target and its prediction,
   checked against the goldens.
-- **Views:** still to be written: the radio cards, arcs and prediction panel.
+- **Context simulator** (`view/act1.ts`):
+  - A line saying what settles the target's class in this domain. These are facts about
+    the generator.
+  - Four radio cards (native radios, so the arrow keys work). Each card shows:
+    - its mode's prediction for this example, marked right or wrong, never by color alone;
+    - its held-out test accuracy, as a neutral meter with a tick at chance;
+    - how it weighs the tokens: 1/n, and the window size from the snapshot's radius.
+- **Arcs** (`view/stream.ts`): an Act can hand the stream a row of weights. The stream
+  draws:
+  - an arc from each token to the target, with width and opacity growing with the weight;
+  - a ring for the target's weight on itself.
+
+  Weights under 1% draw nothing. They are redrawn when the token view changes size,
+  which includes moving into a newly shown Act. Arcs bow upward over audio and text, and
+  sideways between patches in the image. Over the always-dark sky field they use the
+  dark-theme violet.
+- **Prediction panel:**
+  - the top weights onto the target, with the deciding tokens in bold;
+  - the deciding token's share of all the weight and of the weight off the target;
+  - the class probabilities, with the true class marked;
+  - a takeaway line per mode;
+  - for attention, the test-set findability range from the snapshot.
+
+  When attention mostly misses the deciding token (text example 5, *record*), the panel
+  says the example is one of the exceptions the test-set rate counts.
+- **Token tooltips** show each token's kind where the snapshot has one ("galaxy",
+  "clarinet F4", "echo of F4").
+- **Echo labels:** an echo's label is its pitch in parentheses, `(F4)`, so the class can
+  see it match its source `F4`. Audio frames are named by what they hold.
+
+### Departures from PLAN.md §5.2
+
+- Each mode's test accuracy is on its own card, not in the output panel. The card is
+  where the comparison is made.
+- The deciding token(s) and their share are named for every example. The snapshot
+  already carried `evidence`, and the panel uses it.
+
+### Checked in the browser (1440 px)
+
+- **Image e1:** the arc runs from the reference star #8 into the target; 90% of the
+  weight is on the star.
+- **Audio e2:** a clarinet echo, 85% of the off-target weight on its source F4.
+- **Audio e3:** the source overlaps another note's echo, and gets 80%.
+- **Text e5:** uniform spreads 8% to every word. Under attention the miss note shows.
+- Both themes; keyboard selection of the mode cards; no console errors.
+- 82 vitest, 24 pytest; the typecheck and build are clean.

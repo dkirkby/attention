@@ -246,10 +246,11 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
 - **Context simulator** (center): four radio cards — Alone, Uniform average, Local
   window, Attention. Each card shows its mode's prediction for the current example. The
   selected mode's $\alpha$ row is drawn as weighted arcs over the token view.
-- **Output** (right): the $\alpha$ weights onto the target (top tokens as bars) and the
-  selected mode's class probabilities from its trained readout, plus a short takeaway.
-  The Stage 0 test accuracies for the four modes are shown too, so one example is never
-  the whole evidence.
+- **Output** (right): the $\alpha$ weights onto the target (top tokens as bars), the
+  deciding token's share of them, and the selected mode's class probabilities from its
+  trained readout, plus a short takeaway. Each mode's held-out test accuracy is on its
+  card, so one example is never the whole evidence; for attention the panel also gives
+  the test-set findability rate, and says so when this example is one of its misses.
 
 ### 5.3 Act 2 — the formula (mockup: `screenshot2.jpeg`)
 
@@ -385,7 +386,9 @@ Commits only when the user asks.
 - **Stage 2 — shell. Done.** Tabs, domain selector and example stepper, shared state and
   URL hash, themes, palette validation, token views with audio playback, $X$ bars, the
   collapse animation (`notes/stage2.md`).
-- **Stage 3 — Act 1.**
+- **Stage 3 — Act 1. Done.** The findability test added to the gate; audio rebuilt as
+  echoes and text as four senses per word; the context simulator, arcs and prediction
+  panel (`notes/stage3.md`).
 - **Stage 4 — Act 2.**
 - **Stage 5 — Act 3.**
 - **Stage 6 — publish.** README schema, `CLAUDE.md`, `pages.yml`; the user runs the
