@@ -22,6 +22,7 @@ import {
   random,
   restore,
   retouch,
+  scaleMatrix,
   shuffleProof,
   takeStep,
   type MatrixName,
@@ -89,6 +90,7 @@ export function mountAct3(bodies: HTMLElement[], store: Store, domains: Map<stri
 
   // ---- parameters -------------------------------------------------------------
   const prov = h("p", { class: "provenance" });
+  const elsewhere = h("p", { class: "card-note" }, "Acts 1 and 2 keep showing the pre-trained model; these weights are used only here.");
   const loadPre = h("button", { type: "button" }, "Load pre-trained");
   const loadRand = h("button", { type: "button" });
   const restoreBtn = h("button", { type: "button" }, "Restore");
@@ -103,6 +105,7 @@ export function mountAct3(bodies: HTMLElement[], store: Store, domains: Map<stri
   bodies[1].append(
     h("p", { class: "card-lede" }, "Only these three small matrices are stored. Click a cell and type, use ↑/↓ (Shift for steps of 1), or drag the slider."),
     prov,
+    elsewhere,
     h("div", { class: "btn-row" }, loadPre, loadRand, restoreBtn),
     grids,
     h("label", { class: "cell-row" }, cellLabel, cellSlider, cellOut),
@@ -182,11 +185,22 @@ export function mountAct3(bodies: HTMLElement[], store: Store, domains: Map<stri
           }),
         );
         made[m] = rows;
+        const scaleBtn = (f: number, label: string, what: string) => {
+          const b = h("button", { type: "button", class: "wscale", "aria-label": `${what} ${m}`, title: `${what} every cell of ${m} (one edit)` }, label);
+          b.addEventListener("click", () => {
+            const dd = dom(store.get());
+            lastCell = null;
+            stepReport = null;
+            setWeights(dd, scaleMatrix(W(dd), m, f));
+          });
+          return b;
+        };
         return h(
           "div",
           { class: `wgrid wgrid-${role}` },
           tex(h("div", { class: "wgrid-title" }), `\\htmlClass{term-${role}}{${TEX_OF[m]}}`),
           h("div", { class: "wgrid-dim" }, `${d.d}×${d.d_k}`),
+          h("div", { class: "wscale-row" }, scaleBtn(0, "×0", "Zero"), scaleBtn(2, "×2", "Double")),
           h("div", { class: "wgrid-cells", style: `grid-template-columns: repeat(${d.d_k}, 1fr)` }, ...rows.flat()),
         );
       }),
@@ -207,6 +221,7 @@ export function mountAct3(bodies: HTMLElement[], store: Store, domains: Map<stri
     if (gridFor !== d.id) buildGrids(d);
     const w = W(d);
     prov.replaceChildren(h("span", { class: "padlock", "aria-hidden": "true" }, "◆"), " ", describeProvenance(w.prov));
+    elsewhere.hidden = w.prov.kind === "pretrained";
     loadRand.textContent = `Load random (seed ${d.random.seed})`;
     restoreBtn.disabled = w.prov.kind !== "modified" && w.prov.kind !== "stepped";
     restoreBtn.title = restoreBtn.disabled ? "" : `Back to ${describeProvenance(w.origin.prov)}`;
@@ -243,10 +258,13 @@ export function mountAct3(bodies: HTMLElement[], store: Store, domains: Map<stri
         : [`Batch loss (${B} examples): `, h("b", {}, now.toFixed(3))]),
       `. Chance is ${Math.log(d.classes.length).toFixed(3)} (ln ${d.classes.length}).`,
     );
+    const chance = Math.log(d.classes.length);
     hint.textContent =
-      now < 0.05 * Math.log(d.classes.length)
+      now < 0.05 * chance
         ? "These weights already fit the batch, so a step changes almost nothing. Load random weights, or edit some cells, to watch a step matter."
-        : "";
+        : now > chance
+          ? `The loss is above chance (${now.toFixed(2)} > ${chance.toFixed(2)}): the readout was trained to read the pre-trained values, so with these weights it is confidently wrong.`
+          : "";
   }
 
   // ---- transformation ------------------------------------------------------------
@@ -373,12 +391,17 @@ export function mountAct3(bodies: HTMLElement[], store: Store, domains: Map<stri
     );
     const right = pred === ex.label;
     const top = topTokens(a, 1)[0];
+    // all of the target's scores equal (W_Q or W_K at zero): the softmax can only spread evenly
+    const scores = tr.S[t];
+    const flat = Math.max(...scores) - Math.min(...scores) < 1e-12;
     verdict.replaceChildren(
       "→ ",
       h("b", {}, d.classes[pred]),
       ` ${pct(tr.probs[pred])} `,
       h("span", { class: `verdict ${right ? "is-right" : "is-wrong"}` }, right ? "✓ right" : `✗ wrong (it is ${d.classes[ex.label]})`),
-      `. Most weight: ${tokenDesc(d, ex, top)}, ${pct(a[top])}.`,
+      flat
+        ? `. Every score onto the target is ${fmt(scores[0])}, so the softmax gives each ${tokenNoun(d)} 1/${d.n}: the same weights as Act 1's uniform average.`
+        : `. Most weight: ${tokenDesc(d, ex, top)}, ${pct(a[top])}.`,
     );
   }
 

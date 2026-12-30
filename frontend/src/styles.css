@@ -108,7 +108,9 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .brand .subtitle { margin: 0; }
 .tabs { display: flex; gap: 6px; }
 .tab { padding: 7px 14px; }
-.theme-toggle { justify-self: end; }
+.top-tools { justify-self: end; display: flex; align-items: center; gap: 12px; }
+.guide-link { font-size: 0.85rem; color: var(--ink-dim); }
+.guide-link:hover { color: var(--ink); }
 
 .domain-strip {
   display: flex;
@@ -129,6 +131,10 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .act-head { padding: 14px 0 10px; }
 .act-head h2 { font-size: 1.1rem; margin: 0; }
 .question { margin: 2px 0 0; }
+.act-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; margin-top: 14px; padding: 10px 0 4px; border-top: 1px solid var(--line); }
+.act-next p { margin: 0; font-size: 0.85rem; color: var(--ink-dim); }
+.next-act { font-weight: 600; }
+a.next-act { color: var(--ink); }
 
 .panels { display: grid; gap: 14px; align-items: start; }
 .panels-act1 { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); }
@@ -352,8 +358,8 @@ svg.heat { display: block; width: 100%; height: auto; margin: 0 auto; }
 .axis-label, .tick { font-size: 9px; fill: var(--ink-dim); }
 .tick.is-target { font-weight: 700; fill: var(--ink); }
 .value { font-size: 9px; fill: var(--ink); font-variant-numeric: tabular-nums; }
-.cell-pos { fill: var(--alpha); cursor: pointer; }
-.cell-neg { fill: var(--x); cursor: pointer; }
+.heat .cell { cursor: pointer; }
+.fill-ink { fill: var(--ink-dim); }
 .row-mark { fill: none; stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
 .col-mark { fill: none; stroke: var(--glow); stroke-width: 1.5; stroke-dasharray: 3 2; pointer-events: none; }
 
@@ -400,6 +406,8 @@ svg.heat { display: block; width: 100%; height: auto; margin: 0 auto; }
 .wgrid { flex: 1; min-width: 0; text-align: center; }
 .wgrid-title { font-size: 1.05rem; }
 .wgrid-dim { font-size: 0.72rem; color: var(--ink-dim); margin-bottom: 4px; }
+.wscale-row { display: flex; gap: 3px; justify-content: center; margin-bottom: 4px; }
+.wscale { padding: 0 6px; font-size: 0.72rem; line-height: 1.5; }
 .wgrid-cells { display: grid; gap: 2px; }
 .wcell {
   width: 100%;

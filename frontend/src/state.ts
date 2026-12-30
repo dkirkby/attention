@@ -31,7 +31,9 @@ export interface State {
   mode: Mode; // Act 1's context simulator
 }
 
-export const DEFAULT_STATE: State = { act: 1, domain: "image", example: 0, token: null, mode: "alone" };
+// Audio first: in its example 1 only attention is right (the echo's source is one
+// frame beyond the local window), so the opening screen shows the problem.
+export const DEFAULT_STATE: State = { act: 1, domain: "audio", example: 0, token: null, mode: "alone" };
 
 /** What the hash may name: how many examples and tokens each domain has. */
 export interface Bounds {

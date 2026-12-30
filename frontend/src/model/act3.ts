@@ -76,6 +76,18 @@ export function edit(w: Weights, m: MatrixName, i: number, j: number, value: num
 }
 
 /**
+ * A whole matrix multiplied by a factor, counted as one edit: ×0 makes every
+ * query (or key) zero, so every score is 0 and α is uniform; ×2 doubles every
+ * score, sharpening α as removing the √d_k would.
+ */
+export function scaleMatrix(w: Weights, m: MatrixName, factor: number): Weights {
+  const W = copy(w.W);
+  W[m] = W[m].map((row) => row.map((v) => v * factor + 0)); // + 0: no -0 from ×0
+  const prov: Provenance = w.prov.kind === "modified" ? { ...w.prov, edits: w.prov.edits + 1 } : { kind: "modified", from: w.prov, edits: 1 };
+  return { W, prov, origin: w.origin };
+}
+
+/**
  * The same cell dragged again: replaces the value without counting another
  * edit, so a slider drag is one edit, not one per pixel.
  */

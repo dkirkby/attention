@@ -27,8 +27,8 @@ explorer in exactly the state the step describes, so you can jump in anywhere.
 
 Open the explorer: <https://dkirkby.github.io/attention/#act1/audio/e1>
 
-The **top bar** has the three Act tabs and a light/dark theme toggle. Below it, the
-**domain strip** has three controls:
+The **top bar** has the three Act tabs, a link back to this walkthrough, and a
+light/dark theme toggle. Below it, the **domain strip** has three controls:
 
 - the domain buttons (**Audio**, **Image**, **Text**);
 - the example stepper (‹ Example 1 of 8 ›);
@@ -36,6 +36,7 @@ The **top bar** has the three Act tabs and a light/dark theme toggle. Below it, 
   and which token is the *target*.
 
 The domain, the example and the selected token stay the same when you switch tabs.
+At the bottom of each Act, a **Next** button leads on to the following Act.
 The page address (the part after `#`) records them, so you can bookmark or share any
 view.
 
@@ -188,9 +189,9 @@ rule:
   deciding tokens get most of the weight in roughly 91–94% of test examples.
 - **Image, example 7:** <https://dkirkby.github.io/attention/#act1/image/e7/attention>.
   Attention does find both stars. Nearly all the weight that leaves the target lands
-  on them. The prediction is still wrong (galaxy, when it is a star). Finding the
-  right tokens is necessary, but the information in them still has to be read
-  correctly.
+  on them. The prediction is still wrong (galaxy, when it is a star), and the panel
+  says so: finding the right tokens is necessary, but the information in them still
+  has to be read correctly.
 
 ### What Act 1 established
 
@@ -396,17 +397,25 @@ the slider under the grids. Watch three things:
 
 Press **Restore** to go back.
 
-### Step 3: turn attention into an average (optional, about two minutes)
+### Step 3: turn attention into an average
 
-Set every cell of $W_Q$ to 0: type `0`, press Tab, and repeat for all 16 cells. Then
-every query is the zero vector, so every score is 0, and the softmax gives each frame
-exactly $1/16$. The key dots in the plane all become the same size. **Attention with
-$W_Q = 0$ is Act 1's uniform average**, and the prediction collapses to brass.
+Each grid has two buttons above it: **×0** and **×2** multiply every cell of that
+matrix at once, and each counts as one edit.
+
+Press **×0** under $W_Q$. Every query is now the zero vector, so every score is 0, and
+the softmax gives each frame exactly $1/16$. The arcs in the token stream and the
+violet α bars in the Proof panel all become equal, and the line under the prediction
+says so. **Attention with $W_Q = 0$ is Act 1's uniform average**, and the prediction
+collapses to brass.
 
 Now pick $\eta = 0.1$ and press **Step** two or three times. The batch loss is
 measured on 256 training examples. It falls from about 5.0 to 0.7 after one step, then
 to about 0.2. The gradient tells $W_Q$ which way to point the queries, and after one
-step the prediction is flute again. Press **Load pre-trained** when you are done.
+step the prediction is flute again.
+
+Now press **Load pre-trained**, then **×2** under $W_Q$. Every score doubles, so the
+softmax gets sharper: the top weight rises, as it did in Act 2 when you removed
+$\div\sqrt{d_k}$. Press **Restore** when you are done.
 
 ### Step 4: start from random weights and take one step
 
@@ -514,7 +523,8 @@ flowchart LR
    its reach. What would a window need, to succeed there? Is that still a window?
 2. The stress test used random vectors. Why would a *trained* model with large $d_k$
    face the same problem at the start of training?
-3. Set $W_K = 0$ instead of $W_Q$ (Act 3, Step 3). Predict what happens, then check.
+3. Press **×0** under $W_K$ instead of $W_Q$ (Act 3, Step 3). Predict what happens,
+   then check. What about **×0** under $W_V$?
 4. Shuffle tokens left the prediction unchanged. Name a task, in any of the three
    domains, where that would be a serious flaw.
 

@@ -13,6 +13,9 @@ export const ACT_TITLES: Record<Act, string> = {
   3: "3 · What is learned?",
 };
 
+/** The student guide, on GitHub where its links and math render. */
+export const WALKTHROUGH_URL = "https://github.com/dkirkby/attention/blob/main/WALKTHROUGH.md";
+
 const DOMAIN_LABELS: Record<DomainId, string> = { audio: "Audio", image: "Image", text: "Text" };
 
 // ---- theme ------------------------------------------------------------------
@@ -88,7 +91,12 @@ export function buildShell(store: Store, domains: Map<string, Domain>): Shell {
     { class: "top" },
     h("div", { class: "brand" }, h("h1", {}, "Attention Explorer"), h("p", { class: "subtitle" }, "How a token gathers context from the others")),
     tablist,
-    themeToggle(),
+    h(
+      "div",
+      { class: "top-tools" },
+      h("a", { class: "guide-link", href: WALKTHROUGH_URL, target: "_blank", rel: "noopener" }, "Walkthrough ↗"),
+      themeToggle(),
+    ),
   );
 
   // domain strip

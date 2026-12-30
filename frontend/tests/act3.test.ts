@@ -12,6 +12,7 @@ import {
   random,
   restore,
   retouch,
+  scaleMatrix,
   shuffleProof,
   takeStep,
 } from "../src/model/act3";
@@ -52,6 +53,30 @@ describe("Act 3", () => {
       expect(r.after).toBeLessThan(r.before);
       expect(r.after).toBeCloseTo(loss(dom, r.next), 12);
     }
+  });
+
+  it.each(cases)("%s: W_Q ×0 makes attention a uniform average; a step from there lowers the loss", (_, dom) => {
+    const w = scaleMatrix(pretrained(dom), "W_Q", 0);
+    expect(w.W.W_Q.flat().every((v) => Object.is(v, 0))).toBe(true);
+    expect(describeProvenance(w.prov)).toBe("Modified from Pre-trained (1 edit)");
+    for (const ex of dom.examples) {
+      const tr = attentionTrace(params(dom, w), ex.X, ex.target);
+      for (const a of tr.alpha[ex.target]) expect(a).toBe(1 / dom.n);
+    }
+    const r = takeStep(dom, w, dom.step.lr[1]);
+    expect(r.after).toBeLessThan(r.before);
+  });
+
+  it.each(cases)("%s: W_Q ×2 doubles every score and leaves the other matrices alone", (_, dom) => {
+    const w0 = pretrained(dom);
+    const w = scaleMatrix(w0, "W_Q", 2);
+    expect(w.W.W_K).toEqual(w0.W.W_K);
+    expect(w.W.W_V).toEqual(w0.W.W_V);
+    const ex = dom.examples[0];
+    const a = attentionTrace(params(dom, w0), ex.X, ex.target);
+    const b = attentionTrace(params(dom, w), ex.X, ex.target);
+    b.S.flat().forEach((v, i) => expect(v).toBeCloseTo(2 * a.S.flat()[i], 12));
+    expect(dom.params.attention.W_Q).toEqual(w0.W.W_Q); // the snapshot is untouched
   });
 
   it("provenance counts edits and steps, and Restore returns to the start", () => {

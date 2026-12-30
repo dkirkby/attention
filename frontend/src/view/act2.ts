@@ -354,7 +354,13 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
     heat.setAttribute("viewBox", `0 0 ${W} ${W}`);
     heat.style.maxWidth = `${W}px`;
     const peak = Math.max(...S.flat().map(Math.abs)) || 1;
+    // Scores are not yet weights, so they take no role hue: neutral ink, hatched when negative.
     heat.replaceChildren(
+      s(
+        "defs",
+        {},
+        s("pattern", { id: "a2-s-hatch", width: 4, height: 4, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, s("rect", { width: 2, height: 4, class: "fill-ink" })),
+      ),
       s("text", { x: off + (n * c) / 2, y: 10, class: "axis-label", "text-anchor": "middle" }, "keys →"),
       s("text", { x: 10, y: off + (n * c) / 2, class: "axis-label", "text-anchor": "middle", transform: `rotate(-90 10 ${off + (n * c) / 2})` }, "queries →"),
     );
@@ -363,7 +369,7 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
         const v = S[a][b];
         const cell = s(
           "rect",
-          { x: off + b * c, y: off + a * c, width: c - 1, height: c - 1, class: v >= 0 ? "cell-pos" : "cell-neg", style: `opacity:${(0.08 + 0.92 * (Math.abs(v) / peak)).toFixed(3)}` },
+          { x: off + b * c, y: off + a * c, width: c - 1, height: c - 1, class: "cell", fill: v >= 0 ? "var(--ink-dim)" : "url(#a2-s-hatch)", style: `opacity:${(0.08 + 0.92 * (Math.abs(v) / peak)).toFixed(3)}` },
           s("title", {}, `query ${a + 1} · key ${b + 1} = ${fmt(v)}`),
         );
         cell.addEventListener("click", () => select(b));
@@ -375,7 +381,7 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
       s("rect", { x: off + j * c - 1, y: off - 1, width: c + 1, height: n * c + 1, class: "col-mark" }),
     );
     heat.setAttribute("aria-label", `Score matrix, ${n} by ${n}. The target's row is outlined; the selected key's column is marked.`);
-    heatNote.textContent = `Violet: positive, slate: negative, darker for larger. The target's row (query ${t + 1}) is outlined in ink; the selected key's column with a dashed line. Hover a cell for its value.`;
+    heatNote.textContent = `Solid: positive, hatched: negative, stronger for larger. The target's row (query ${t + 1}) is outlined in ink; the selected key's column with a dashed line. Hover a cell for its value.`;
   }
 
   function renderScale(d: Domain, ex: Example, p: PipelineTrace): void {

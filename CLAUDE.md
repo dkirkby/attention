@@ -18,7 +18,8 @@ thing to audio, an image, or text. There are three Acts, as tabs:
 
 ## Status
 
-Stages 0–5 are done and Stage 6 (publish) is in progress. `PLAN.md` is the design;
+Stages 0–5 are done, Stage 6 (publish) awaits the manual QA checklist, and Stage 7
+added `WALKTHROUGH.md`, the student guide, with the changes it called for. `PLAN.md` is the design;
 `notes/stageN.md` record what each stage measured and where it changed the plan. Where
 the notes and the plan disagree, the notes are newer. Read `PLAN.md` before changing
 scope: its boundaries are settled decisions, not defaults.
@@ -102,7 +103,8 @@ together.
   dark mode: Q red, K teal, V amber, α violet, X slate. They were validated pairwise in
   both themes (`notes/stage2.md`). Amber means only V. **Selection is a neutral glow**,
   never a hue. K and V marks carry a label or value, because they sit below 3:1 contrast
-  in light mode. Negative weights are hatched, not a second hue.
+  in light mode. Negative weights are hatched, not a second hue. The score matrix S takes
+  no role hue (neutral ink, hatched when negative): it is not yet α.
 - **d_k = d_v = 2**, so the Q/K and V planes are exact, not projections. Don't add a
   projection step.
 - **Act 2's query is always the target's**, because the prediction is the target's. The
@@ -113,6 +115,8 @@ together.
   a decade lower than the others' (0.003, 0.01, 0.03), because 0.1 overshoots from
   random W.
 - **Nothing animates without a click.** Reduced motion turns animation off.
+- **`WALKTHROUGH.md` quotes examples and numbers** from the current snapshot. After a
+  pipeline change or a view change that renames a control, re-check its claims.
 
 ## Conventions
 

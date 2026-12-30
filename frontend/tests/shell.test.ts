@@ -39,13 +39,13 @@ describe("URL hash", () => {
   it("reads the parts after the domain by their form, so any may be left out", () => {
     expect(parseHash("#act1/text/attention", bounds)).toEqual({ ...DEFAULT_STATE, domain: "text", mode: "attention" });
     expect(parseHash("#act1/text/t5/e2", bounds)).toEqual({ ...DEFAULT_STATE, domain: "text", example: 1, token: 4 });
-    expect(formatHash({ ...DEFAULT_STATE, mode: "local" })).toBe("#act1/image/e1/local");
-    expect(parseHash("#act1/image/e1/softmax", bounds)).toEqual(DEFAULT_STATE);
+    expect(formatHash({ ...DEFAULT_STATE, mode: "local" })).toBe("#act1/audio/e1/local");
+    expect(parseHash("#act1/audio/e1/softmax", bounds)).toEqual(DEFAULT_STATE);
   });
 
   it("falls back part by part on anything unreadable", () => {
     expect(parseHash("", bounds)).toEqual(DEFAULT_STATE);
-    expect(parseHash("#act9/audio/e3", bounds)).toEqual({ ...DEFAULT_STATE, domain: "audio", example: 2 });
+    expect(parseHash("#act9/image/e3", bounds)).toEqual({ ...DEFAULT_STATE, domain: "image", example: 2 });
     expect(parseHash("#act1/audio/e0", bounds).example).toBe(0); // e0 is not a screen number: falls back
     expect(parseHash("#act3/video/e2/t3", bounds)).toEqual({ ...DEFAULT_STATE, act: 3 });
     expect(parseHash("#act1/text/e99/t3", bounds)).toEqual({ ...DEFAULT_STATE, domain: "text", token: 2 });

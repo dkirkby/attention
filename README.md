@@ -3,6 +3,8 @@
 An interactive explorer of self-attention for UCI's *Neural Networks and Deep Learning*
 course (Unit 4): <https://dkirkby.github.io/attention/>. `PLAN.md` is the design;
 `notes/stageN.md` record what each stage measured and where it changed the plan.
+Students working alone can follow `WALKTHROUGH.md`, a guided tour of the three Acts
+with a link to each state it describes.
 
 Three Acts, as tabs, over three domains: echoes (audio), a sky field (image) and
 ambiguous words (text).
@@ -13,7 +15,8 @@ ambiguous words (text).
 - **Act 2, the math:** the target's query is followed through
   `softmax(QKᵀ/√dₖ)V`. Includes a scaling stress test on random vectors, a draggable
   score, and three "break the math" toggles.
-- **Act 3, what is learned:** edit W_Q, W_K and W_V, or take one gradient step. Then
+- **Act 3, what is learned:** edit W_Q, W_K and W_V (a cell at a time, or a whole
+  matrix ×0 or ×2), or take one gradient step. Then
   check that W stays fixed across inputs while α is recomputed, and that shuffling the
   tokens permutes α exactly.
 

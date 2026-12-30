@@ -147,11 +147,16 @@ export function mountAct1(sim: HTMLElement, out: HTMLElement, store: Store, doma
     // The rate below allows misses; when this example is one, say so rather than leave
     // the arcs to contradict the takeaway.
     const miss = st.mode === "attention" && share <= 0.5;
+    // the other honest case: attention found the deciding tokens and the readout still erred
+    const foundButWrong = st.mode === "attention" && !miss && ctx.pred !== ex.label;
     evidence.replaceChildren(
       h("span", { class: "tag tag-evidence" }, "decides"),
       ` ${names}: ${pct(ev)} of the weight`,
       self < 1 - 1e-9 ? `, ${pct(share)} of the weight off the target.` : ".",
       ...(miss ? [h("span", { class: "miss" }, " Here attention mostly misses it: this example is one of the exceptions counted below.")] : []),
+      ...(foundButWrong
+        ? [h("span", { class: "miss" }, ` Attention found the deciding ${tokenNoun(d)}${ex.evidence.length > 1 ? "s" : ""} here, but the readout still got the class wrong: finding the right tokens is necessary, not sufficient.`)]
+        : []),
     );
 
     probs.replaceChildren(

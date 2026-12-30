@@ -250,7 +250,8 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
   deciding token's share of them, and the selected mode's class probabilities from its
   trained readout, plus a short takeaway. Each mode's held-out test accuracy is on its
   card, so one example is never the whole evidence; for attention the panel also gives
-  the test-set findability rate, and says so when this example is one of its misses.
+  the test-set findability rate, and says so when this example is one of its misses,
+  or when attention found the deciding tokens and the readout still erred (Stage 7).
 
 ### 5.3 Act 2 — the formula (mockup: `screenshot2.jpeg`)
 
@@ -278,7 +279,8 @@ Keep the snapshot small (a few MB): low audio sample rate, few examples.
 ### 5.4 Act 3 — what is learned (mockup: `screenshot3.jpeg`)
 
 - **Parameters** (left): $W_Q, W_K, W_V$ as editable heatmap grids (8×2; 16×2 for
-  text). Buttons: Load
+  text), each with **×0** and **×2** buttons that scale the whole matrix as one edit
+  (Stage 7: W_Q ×0 makes α uniform, Act 1's average; ×2 doubles the scores). Buttons: Load
   pre-trained, Load random, Restore. **Provenance** always shown ("Pre-trained", "Random,
   seed N", "Modified from …"), as in `../nnintro`. A **Step** button takes one full-batch
   gradient step on $W_Q, W_K, W_V$ (readout held fixed) on the step batch, with a
@@ -398,6 +400,10 @@ Commits only when the user asks.
 - **Stage 6 — publish.** README schema, `CLAUDE.md`, `pages.yml`, done
   (`notes/stage6.md`). Still to do: the user runs the manual QA checklist; the GitHub
   repository is created and pushed only when the user asks.
+- **Stage 7 — student walkthrough. Done.** `WALKTHROUGH.md`, and seven changes it
+  showed were needed: open on audio, ×0/×2 per matrix, the found-but-wrong note, the
+  above-chance and Acts-1-and-2 notes in Act 3, Next bridges and a walkthrough link,
+  and a neutral score heatmap (`notes/stage7.md`).
 
 ---
 
@@ -429,13 +435,13 @@ Commits only when the user asks.
 Run on the deployed site, or on `npm run dev` at <http://localhost:5173/attention/>.
 
 - [ ] Each domain loads, and its token view and $X$ bars render.
-  - [ ] Audio plays for the whole clip and for one frame. Each echo reads `(F4)` beside
-        its source `F4`.
+  - [x] Audio plays for the whole clip and for one frame (user, 29 December).
+  - [ ] Each echo reads `(F4)` beside its source `F4`.
   - [ ] The sky image shows the asinh stretch.
 - [ ] Domain, example and token stay in sync across the three tabs, and the URL hash
       restores a state on reload (try `#act1/audio/e2/attention`, `#act2/text/e3/t5`).
-- [ ] Light and dark themes: every semantic color reads the same, and selection is a
-      neutral glow.
+- [x] Light and dark themes: every semantic color reads the same, and selection is a
+      neutral glow (user, 29 December).
 - [ ] Act 1: each of the four mode cards changes the arcs, the α bars and the prediction.
       Every card shows its test accuracy against chance. Text e5 under attention says it
       is one of the exceptions.
