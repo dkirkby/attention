@@ -215,6 +215,13 @@ a.next-act { color: var(--ink); }
 .patch-grid .token.is-target, .patch-grid .token.is-selected { outline-color: #fff; }
 .patch-grid .token.is-selected { box-shadow: 0 0 0 4px rgb(255 255 255 / 0.45); }
 
+/* what the generator put in each patch, over the sharp view */
+.object-grid { position: absolute; inset: 0; z-index: 4; display: grid; grid-template-columns: repeat(var(--cols), 1fr); grid-auto-rows: 1fr; pointer-events: none; }
+.object-grid[hidden] { display: none; }
+.object-grid > div { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px; }
+.object-grid > .is-low { align-items: flex-start; padding: 19px 0 0; } /* below the patch number */
+.object-tag { font-size: 0.66rem; line-height: 1.3; padding: 0 4px; border-radius: 3px; background: rgb(0 0 0 / 0.72); color: #fff; white-space: nowrap; }
+
 /* audio: the waveform, one note per column */
 .tokens-audio { position: relative; width: min(100%, var(--wave-w)); height: calc(var(--wave-h) + 22px); }
 .wave-strip { position: absolute; left: 0; top: 0; width: 100%; height: var(--wave-h); }

@@ -27,7 +27,7 @@ import numpy as np
 import torch
 
 from . import domains
-from .data import word_vectors
+from .data import SPLITS, word_vectors
 from .domains import astro, echoes, text
 from .model import MODES, ContextModel, neighbours
 
@@ -254,6 +254,28 @@ def _text_examples(disp: dict) -> list[dict]:
     return [{"id": f"e{k}", **ex} for k, ex in enumerate(out)]
 
 
+# A star at the centre of a patch falls where four pixels meet, so a perfect image gives each a
+# quarter of its light. A Gaussian of half a pixel does that to within 6%; any narrower and the
+# generator, which samples it at pixel centres, starts to lose the star.
+SHARP_SEEING = 0.5
+
+
+def sharp_display() -> astro.Batch:
+    """The display split's sky again, with no noise and almost no blur.
+
+    The seed is the same and the generator draws the same random numbers whatever their scale,
+    so only the blur and the noise differ. Its two constants are set from here to leave the
+    generator, which ../tokens vendors, as it is.
+    """
+    n, seed = SPLITS["display"]
+    keep = astro.SEEING, astro.NOISE
+    astro.SEEING, astro.NOISE = (SHARP_SEEING, SHARP_SEEING), 0.0
+    try:
+        return astro.generate(n, np.random.default_rng([1000, seed]), payload=True)
+    finally:
+        astro.SEEING, astro.NOISE = keep
+
+
 def _examples(name: str, bundle: dict, audio_dir: Path) -> list[dict]:
     disp = bundle["display"]
     if name == "text":
@@ -265,6 +287,10 @@ def _examples(name: str, bundle: dict, audio_dir: Path) -> list[dict]:
     if name == "echoes":
         waves = disp["display_wave"]
         scale = 0.9 / np.abs(waves[picks]).max()  # one gain for every clip, so loudness compares
+    if name == "astro":
+        sharp = sharp_display()
+        if not ((sharp.extra["kind"] == disp["display_kind"]).all() and (sharp.label == y).all()):
+            raise ValueError("the sharp sky does not hold the trained models' objects: run `attention train`")
     for k, i in enumerate(picks):
         ex = {"id": f"e{k}", "X": r7(disp["X_display"][i]), "target": int(disp["t_display"][i]), "label": int(y[i])}
         if name == "echoes":
@@ -284,7 +310,9 @@ def _examples(name: str, bundle: dict, audio_dir: Path) -> list[dict]:
             ex["token_kind"] = [ASTRO_KINDS[k_] for k_ in kind]
             ex["evidence"] = [int(j) for j in np.flatnonzero(kind == astro.STAR)]
             img = astro.image(disp["display_pixels"][i])
-            ex["payload"] = {"pixels": np.round(img, 2).tolist(), "stretch": astro.STRETCH, "patch": astro.PATCH}
+            ex["payload"] = {"pixels": np.round(img, 2).tolist(),
+                             "sharp": np.round(astro.image(sharp.extra["pixels"][i]), 2).tolist(),
+                             "seeing": round(float(disp["display_seeing"][i]), 3), "stretch": astro.STRETCH, "patch": astro.PATCH}
         examples.append(ex)
     return examples
 

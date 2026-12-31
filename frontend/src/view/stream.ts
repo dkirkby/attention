@@ -13,7 +13,7 @@ import type { Act, Cause, State, Store } from "../state";
 import { h, s, fmt } from "./dom";
 import { audioBackdrop, loadPcm, Player, wavePath, WAVE_H, WAVE_W, type AudioExtras } from "./tokens/audio";
 import { tokensUrl } from "./shell";
-import { drawField, imageBackdrop, patchCanvas } from "./tokens/image";
+import { drawField, imageBackdrop, objectLabels, patchCanvas, TRUTH_LABEL, truthNote, type ImageExtras } from "./tokens/image";
 import { tokenLabel, tokenName, tokenNoun, tokenNouns } from "./tokens/names";
 
 const BARS_W = 640;
@@ -30,7 +30,6 @@ export type ArcSource = (st: State) => number[] | null;
 
 /** Text only: who wrote this sentence, and what the models were trained and tested on. */
 function sentenceNote(dom: Domain, ex: Example): string {
-  if (dom.kind !== "text") return "";
   const k = dom.examples.findIndex((e) => !e.payload?.written);
   return ex.payload?.written
     ? `Written for this page. The models were trained and tested on random sentences made from the same words, like Example ${k + 1}.`
@@ -108,8 +107,8 @@ export class Stream {
   private build(dom: Domain, ex: Example): void {
     this.view.replaceChildren();
     this.controls.replaceChildren();
-    this.note.textContent = sentenceNote(dom, ex);
-    this.note.hidden = dom.kind !== "text";
+    this.note.textContent = dom.kind === "text" ? sentenceNote(dom, ex) : dom.kind === "image" ? truthNote(dom, ex) : "";
+    this.note.hidden = dom.kind !== "text"; // the image's note comes with its switch
     this.origin.href = tokensUrl(dom.id);
     this.buttons = [];
     this.canvas = null;
@@ -118,10 +117,25 @@ export class Stream {
 
     if (dom.kind === "image") {
       const { el, canvas } = imageBackdrop();
-      drawField(canvas, ex);
+      const pay = ex.payload as unknown as ImageExtras;
+      const labels = objectLabels(dom, ex);
+      const truth = h("button", { type: "button" }, TRUTH_LABEL);
+      // It gives away the answer, so every example starts with it off.
+      let on = false;
+      const show = () => {
+        truth.setAttribute("aria-pressed", String(on));
+        labels.hidden = this.note.hidden = !on;
+        drawField(canvas, on ? pay.sharp : pay.pixels, pay.stretch);
+      };
+      truth.addEventListener("click", () => {
+        on = !on;
+        show();
+      });
+      show();
+      this.controls.append(truth);
       this.canvas = canvas;
       layer = h("div", { class: "patch-grid", style: `--cols:${dom.shape[1]}` });
-      el.append(layer);
+      el.append(layer, labels);
       this.view.append(el);
     } else if (dom.kind === "audio") {
       const { el, wave, playhead } = audioBackdrop();

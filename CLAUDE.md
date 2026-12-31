@@ -120,6 +120,8 @@ together.
   target only. The models are trained and tested on the random sentences, and the page says
   so. Neighbouring examples must not share a sentence: Act 3's "Next example" claims that
   X, Q, K and V all change.
+- **The sky's sharp view is for display only** and gives away the answer: it starts off, and
+  goes off at every new example. No number is computed from it.
 - **`WALKTHROUGH.md` quotes examples and numbers** from the current snapshot, and
   `frontend/tests/walkthrough.test.ts` checks its links, numbers and control names. When it
   fails, fix the prose and the test together; claims the test can't compute still need

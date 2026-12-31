@@ -35,6 +35,22 @@ the eighth is one of the random ones.
   shows X, Q, K and V all changing, and with a shared sentence they don't. They are now apart,
   and the test covers every neighbouring pair.
 
+## Perfect seeing, with labels (sky image)
+
+A switch under the image shows the same objects with no noise and almost no blur, and names
+them, the target included. A target galaxy is only 0.6 to 1.2 pixels wide before the air blurs
+it by up to 2, so the real image hides the answer; the sharp one shows why a bright star is
+needed.
+
+- **How it is made.** `sharp_display` in `export.py` runs the generator again with the same seed,
+  zero noise and a blur of 0.5 pixels (any narrower and light falls between the pixel centres).
+  It draws the same random numbers whatever their scale. `publish` checks the kinds and labels
+  against the trained bundle, and a pytest case checks that every target galaxy comes out wider
+  than every target star. X, the models and everything else in `image.json` are unchanged.
+- **Off by default, and off again at every new example,** because it gives away the answer. It
+  stays on across the Acts. It is not in the address.
+- The tooltips and the target's own name still say "target".
+
 ## Smaller changes
 
 - "patchs" is now "patches" (`tokenNouns`).
@@ -50,8 +66,3 @@ the eighth is one of the random ones.
   light mode and fails in dark: ΔE 4.8 from K's teal for a deuteranope, and 14.9 from Q's red
   in normal vision.
 - **Audio** already names its notes and echoes, and tokens could already be clicked.
-
-## Left open
-
-- The sky image could offer the Tokens Explorer's "perfect seeing, with labels" view. It gives
-  away the answer, so it should start switched off.

@@ -196,6 +196,14 @@ Attention finds the star and is confident. Compare the test accuracies on the ca
 in this domain uniform does better than in the others, but attention is still about
 20 points ahead.
 
+Look at patch #8 and decide for yourself: star or galaxy? Then press **Perfect seeing,
+with labels** under the image. It shows the same objects with no noise and almost no
+blur, and names them. Patch #5 is a point, and patch #8 is a little wider, so it is a
+galaxy. In the real image the air has blurred both to about the same size. That is why the
+target needs a bright star: the star shows how wide a point looks through this air. The
+model never sees the sharp view, and the switch goes off at each new example, because it
+gives away the answer.
+
 **Where the sentences come from.** Examples 1 to 7 were written for this page. The
 models were trained and tested on random sentences made from the same words, and
 example 8 is one of those: <https://dkirkby.github.io/attention/#act1/text/e8>. It reads like
@@ -218,7 +226,8 @@ rule:
   Attention does find both stars. Nearly all the weight that leaves the target lands
   on them. The prediction is still wrong (galaxy, when it is a star), and the panel
   says so: finding the right tokens is necessary, but the information in them still
-  has to be read correctly.
+  has to be read correctly. **Perfect seeing, with labels** shows that the target really
+  is a point.
 
 ### What Act 1 established
 

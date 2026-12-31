@@ -2,13 +2,16 @@
 // buttons over it. The display uses the same asinh stretch the features do,
 // so what the class sees is what the model's tokens were computed from.
 
-import type { Example } from "../../model/types";
+import type { Domain, Example } from "../../model/types";
 import { h } from "../dom";
 
 export const IMAGE_PX = 288; // on-screen size of the field
 
 export interface ImageExtras {
   pixels: number[][];
+  /** The same objects with no noise and almost no blur. The models never see it. */
+  sharp: number[][];
+  seeing: number; // the blur's sigma in this field, in pixels
   stretch: number;
   patch: number;
 }
@@ -21,20 +24,60 @@ export function grayLevels(px: number[][], stretch: number): Uint8ClampedArray {
   return Uint8ClampedArray.from(vals, (v) => (255 * (v - lo)) / (hi - lo));
 }
 
-export function drawField(canvas: HTMLCanvasElement, ex: Example): void {
-  const pay = ex.payload as unknown as ImageExtras;
-  const rows = pay.pixels.length;
-  const cols = pay.pixels[0].length;
+export function drawField(canvas: HTMLCanvasElement, pixels: number[][], stretch: number): void {
+  const rows = pixels.length;
+  const cols = pixels[0].length;
   canvas.width = cols;
   canvas.height = rows;
   const ctx = canvas.getContext("2d")!;
   const img = ctx.createImageData(cols, rows);
-  const g = grayLevels(pay.pixels, pay.stretch);
+  const g = grayLevels(pixels, stretch);
   for (let i = 0; i < g.length; i++) {
     img.data[4 * i] = img.data[4 * i + 1] = img.data[4 * i + 2] = g[i];
     img.data[4 * i + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
+}
+
+/** The switch that shows what the generator put in the field, the answer included. */
+export const TRUTH_LABEL = "Perfect seeing, with labels";
+
+/** What each patch really holds: the target by its class, null where there is nothing. */
+export function objects(dom: Domain, ex: Example): (string | null)[] {
+  return ex.token_kind!.map((k, j) => (j === ex.target ? dom.classes[ex.label] : k === "empty" ? null : k));
+}
+
+/** Whether patch j's light sits in its lower half, where its name would hide it.
+ *  Stars and galaxies are centred, so in practice this moves cosmic rays' names. */
+export function lowInPatch(pay: ImageExtras, j: number): boolean {
+  const p = pay.patch;
+  const side = pay.sharp.length / p;
+  const [row, col] = [Math.floor(j / side), j % side];
+  const light = (from: number, to: number) =>
+    pay.sharp.slice(row * p + from, row * p + to).reduce((t, r) => t + r.slice(col * p, (col + 1) * p).reduce((a, b) => a + b, 0), 0);
+  return light(p / 2, p) > 1.05 * light(0, p / 2);
+}
+
+export function objectLabels(dom: Domain, ex: Example): HTMLElement {
+  const pay = ex.payload as unknown as ImageExtras;
+  return h(
+    "div",
+    { class: "object-grid", style: `--cols:${dom.shape[1]}`, "aria-hidden": "true" },
+    ...objects(dom, ex).map((o, j) => h("div", { class: lowInPatch(pay, j) ? "is-low" : "" }, o === null ? null : h("span", { class: "object-tag" }, o))),
+  );
+}
+
+/** The sharp view in words: the answer, and why the real image hides it. */
+export function truthNote(dom: Domain, ex: Example): string {
+  const pay = ex.payload as unknown as ImageExtras;
+  const what = dom.classes[ex.label];
+  const shape = what === "star" ? "a point of light" : "wider than a point";
+  const cosmic = ex.token_kind!.includes("cosmic ray") ? " Cosmic rays hit the camera itself, so they are never blurred." : "";
+  return (
+    `The same objects with no noise and almost no blur. The target is a ${what}: ${shape}. ` +
+    `In the real image the air blurs every star to the same width, here ${pay.seeing.toFixed(2)} pixels (sigma), and a bright star shows it.${cosmic} ` +
+    "The model never sees this view."
+  );
 }
 
 export function imageBackdrop(): { el: HTMLElement; canvas: HTMLCanvasElement } {

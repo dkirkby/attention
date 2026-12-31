@@ -405,7 +405,8 @@ Commits only when the user asks.
   above-chance and Acts-1-and-2 notes in Act 3, Next bridges and a walkthrough link,
   and a neutral score heatmap (`notes/stage7.md`).
 - **Stage 8 — changes that follow the Tokens Explorer's review.** Readable text examples,
-  a link back to that tool, and a test of the walkthrough's claims (`notes/stage8.md`).
+  a perfect-seeing view of the sky, a link back to that tool, and a test of the
+  walkthrough's claims (`notes/stage8.md`).
 
 ---
 

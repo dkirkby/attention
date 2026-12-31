@@ -10,6 +10,7 @@ import { argmax, evidenceWeight, targetContext, topTokens } from "../src/model/c
 import { DK_STOPS, stressSummary } from "../src/model/stress";
 import type { Break, Domain, Mode } from "../src/model/types";
 import { formatHash, parseHash, type Bounds, type DomainId } from "../src/state";
+import { objects, TRUTH_LABEL, truthNote, type ImageExtras } from "../src/view/tokens/image";
 import { domains } from "./load";
 
 const guide = readFileSync(new URL("../../WALKTHROUGH.md", import.meta.url), "utf8");
@@ -118,6 +119,26 @@ describe("WALKTHROUGH.md", () => {
     expect(e7.evidence).toHaveLength(2);
     expect(evidenceWeight(a, e7) / (1 - a[e7.target])).toBeGreaterThan(0.95);
     expect([says("image", 7, "attention"), truth("image", 7)]).toEqual(["galaxy", "star"]);
+  });
+
+  it("says what perfect seeing shows", () => {
+    expect(flat).toContain(TRUTH_LABEL);
+    // the share of a patch's light in its four brightest pixels: high for a point
+    const point = (e: number, j: number) => {
+      const { sharp, patch } = ex("image", e).payload as unknown as ImageExtras;
+      const [r, c] = [Math.floor(j / 4) * patch, (j % 4) * patch];
+      const px = sharp.slice(r, r + patch).flatMap((row) => row.slice(c, c + patch)).sort((a, b) => b - a);
+      return px.slice(0, 4).reduce((a, b) => a + b, 0) / px.reduce((a, b) => a + b, 0);
+    };
+    expect(point(4, 4)).toBeGreaterThan(0.85); // patch 5, the star
+    expect(point(4, 7)).toBeLessThan(0.7); // patch 8, "a little wider"
+    expect(point(7, ex("image", 7).target)).toBeGreaterThan(0.85); // "really is a point"
+    for (const e of byId.image.examples) {
+      const o = objects(byId.image, e);
+      expect(o[e.target]).toBe(byId.image.classes[e.label]);
+      for (const j of e.evidence) expect(o[j]).toBe("star");
+      expect(truthNote(byId.image, e)).toContain(`The target is a ${byId.image.classes[e.label]}:`);
+    }
   });
 
   it("quotes Act 2's weights, drags and stress test", () => {

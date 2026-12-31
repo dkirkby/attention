@@ -6,7 +6,8 @@ import pytest
 import torch
 
 from attention import export
-from attention.domains import text
+from attention.data import SPLITS
+from attention.domains import astro, text
 from attention.model import MODES, ContextModel, neighbours
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,6 +64,22 @@ def test_written_sentences_are_fair_text_examples():
         assert words.count(word) == 1
         cued = {c for c, cues in zip(text.SPEC.classes, text.CUES[word]) if set(cues) & set(words)}
         assert cued == {sense}, sentence
+
+
+def test_the_sharp_sky_holds_the_same_objects():
+    n, seed = SPLITS["display"]
+    keep = astro.SEEING, astro.NOISE
+    real, sharp = astro.generate(n, np.random.default_rng([1000, seed])), export.sharp_display()
+    assert (astro.SEEING, astro.NOISE) == keep  # the generator is left as it was
+    assert (real.extra["kind"] == sharp.extra["kind"]).all() and (real.label == sharp.label).all()
+    # cosmic rays are never blurred, so there the two differ by the noise alone: same place, same peak
+    cosmic = real.extra["kind"] == astro.COSMIC
+    residual = real.extra["pixels"][cosmic] - sharp.extra["pixels"][cosmic]
+    assert abs(residual.mean()) < 0.05 and abs(residual.std() - astro.NOISE) < 0.05
+    # and the answer shows: every target galaxy is wider than every target star
+    t = sharp.extra["pixels"][np.arange(n), sharp.target]
+    top4 = np.sort(t, -1)[:, -4:].sum(-1) / t.sum(-1)
+    assert top4[sharp.label == 0].min() > top4[sharp.label == 1].max() + 0.1
 
 
 @needs_snapshot
