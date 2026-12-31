@@ -25,7 +25,7 @@ import type { State, Store } from "../state";
 import { fmt, h, s, sub } from "./dom";
 import { labelPlacer, svgSub } from "./svg";
 import type { Stream } from "./stream";
-import { tokenDesc, tokenNoun } from "./tokens/names";
+import { tokenDesc, tokenNouns } from "./tokens/names";
 
 type Term = "q" | "k" | "scale" | "softmax" | "v";
 
@@ -483,7 +483,7 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
       g.addEventListener("click", () => select(i));
       bars.append(g);
     });
-    bars.setAttribute("aria-label", `Weights onto the target for the ${n} ${tokenNoun(d)}s; the selected key is ${j + 1}.`);
+    bars.setAttribute("aria-label", `Weights onto the target for the ${n} ${tokenNouns(d)}; the selected key is ${j + 1}.`);
     const sum = w.reduce((a, b) => a + b, 0);
     sumText.replaceChildren(
       "Σ weights = ",
@@ -557,7 +557,7 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
       const at = place(x, y, 6 + 9 * Math.sqrt(Math.abs(w[i]) / wmax) + 6);
       vplane.append(svgSub(useK ? "k" : "v", i + 1, { x: at.x, y: at.y, class: `vlabel vlabel-${role}`, "text-anchor": "middle" }));
     }
-    vplane.setAttribute("aria-label", `${useK ? "Keys" : "Values"} of the ${d.n} ${tokenNoun(d)}s in the plane, and their weighted sum z.`);
+    vplane.setAttribute("aria-label", `${useK ? "Keys" : "Values"} of the ${d.n} ${tokenNouns(d)} in the plane, and their weighted sum z.`);
 
     const terms = topTokens(w.map(Math.abs), 3).filter((i) => Math.abs(w[i]) >= 0.005);
     const rest = w.length - terms.length;

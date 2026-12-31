@@ -37,7 +37,7 @@ describe.each(domains.map((d) => [d.id, d] as const))("%s", (id, dom) => {
     // examples whose deciding tokens get more than half of the weight off the target.
     expect(dom.stage0.evidence).toHaveLength(dom.classes.length);
     for (const rate of dom.stage0.evidence) expect(rate).toBeGreaterThanOrEqual(0.8);
-    // The display examples agree, up to the misses that rate allows (text e4 is one).
+    // The display examples agree, up to the misses that rate allows (text e7 is one, chosen for it).
     const hits = dom.examples.filter((ex) => {
       const a = targetContext(dom, "attention", ex).alpha;
       return evidenceWeight(a, ex) / (1 - a[ex.target]) > 0.5;

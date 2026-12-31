@@ -404,6 +404,8 @@ Commits only when the user asks.
   showed were needed: open on audio, ×0/×2 per matrix, the found-but-wrong note, the
   above-chance and Acts-1-and-2 notes in Act 3, Next bridges and a walkthrough link,
   and a neutral score heatmap (`notes/stage7.md`).
+- **Stage 8 — changes that follow the Tokens Explorer's review.** Readable text examples,
+  a link back to that tool, and a test of the walkthrough's claims (`notes/stage8.md`).
 
 ---
 
@@ -443,7 +445,7 @@ Run on the deployed site, or on `npm run dev` at <http://localhost:5173/attentio
 - [x] Light and dark themes: every semantic color reads the same, and selection is a
       neutral glow (user, 29 December).
 - [ ] Act 1: each of the four mode cards changes the arcs, the α bars and the prediction.
-      Every card shows its test accuracy against chance. Text e5 under attention says it
+      Every card shows its test accuracy against chance. Text e8 under attention says it
       is one of the exceptions.
 - [ ] Act 2:
   - [ ] Hover-linking works both ways (terms and chips ↔ cards).

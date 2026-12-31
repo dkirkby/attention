@@ -26,11 +26,16 @@ describe("Act 3", () => {
     const w = random(dom);
     const W0 = JSON.stringify(w.W);
     const p = params(dom, w);
-    const a = attentionTrace(p, dom.examples[0].X, dom.examples[0].target);
-    const b = attentionTrace(p, dom.examples[1].X, dom.examples[1].target);
+    // every press of the button, wrapping round: two neighbours that shared a sentence
+    // would leave X, Q, K and V as they were
+    dom.examples.forEach((ex, i) => {
+      const next = dom.examples[(i + 1) % dom.examples.length];
+      const a = attentionTrace(p, ex.X, ex.target);
+      const b = attentionTrace(p, next.X, next.target);
+      expect(next.X, `${ex.id} -> ${next.id}`).not.toEqual(ex.X);
+      for (const k of ["Q", "K", "V", "alpha"] as const) expect(b[k]).not.toEqual(a[k]);
+    });
     expect(JSON.stringify(w.W)).toBe(W0);
-    expect(dom.examples[1].X).not.toEqual(dom.examples[0].X);
-    for (const k of ["Q", "K", "V", "alpha"] as const) expect(b[k]).not.toEqual(a[k]);
   });
 
   it.each(cases)("%s: shuffle permutes alpha and z exactly; the prediction holds", (_, dom) => {

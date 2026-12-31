@@ -6,6 +6,11 @@ export function tokenNoun(dom: Domain): string {
   return dom.kind === "audio" ? "frame" : dom.kind === "image" ? "patch" : "word";
 }
 
+/** "16 patches", "12 words". */
+export function tokenNouns(dom: Domain): string {
+  return dom.kind === "image" ? "patches" : `${tokenNoun(dom)}s`;
+}
+
 export function tokenName(dom: Domain, ex: Example, j: number): string {
   if (dom.kind === "image") return `patch ${ex.tokens[j]}`;
   // audio labels are terse ("F4", "(F4)" for an echo, "·"): name a frame by what it holds

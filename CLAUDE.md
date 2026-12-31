@@ -89,7 +89,7 @@ together.
 - **Every number shown is computed** from the snapshot or by `model/`, never written
   into a view. A sentence that depends on a number, such as "the scale barely matters",
   computes the number and says it. When an example contradicts the general claim (text
-  e5: attention misses its cue), the UI says so rather than hiding it.
+  e8: attention misses its cue), the UI says so rather than hiding it.
 - **The snapshot is written only by `uv run attention publish`.** Never edit
   `frontend/public/data` or the fixtures by hand. After any pipeline change, run
   `train`, `publish` and `verify`, and expect a vitest failure if the browser's math
@@ -115,8 +115,15 @@ together.
   a decade lower than the others' (0.003, 0.01, 0.03), because 0.1 overshoots from
   random W.
 - **Nothing animates without a click.** Reduced motion turns animation off.
-- **`WALKTHROUGH.md` quotes examples and numbers** from the current snapshot. After a
-  pipeline change or a view change that renames a control, re-check its claims.
+- **Text's display examples are written, except the last** (`WRITTEN_TEXT` in `export.py`):
+  readable sentences from the generator's own words, each with cues for one sense of its
+  target only. The models are trained and tested on the random sentences, and the page says
+  so. Neighbouring examples must not share a sentence: Act 3's "Next example" claims that
+  X, Q, K and V all change.
+- **`WALKTHROUGH.md` quotes examples and numbers** from the current snapshot, and
+  `frontend/tests/walkthrough.test.ts` checks its links, numbers and control names. When it
+  fails, fix the prose and the test together; claims the test can't compute still need
+  re-reading.
 
 ## Conventions
 

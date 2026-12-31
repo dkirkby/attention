@@ -36,6 +36,11 @@ def dims(name: str, cfg: Config) -> int:
     return getattr(domains.CANDIDATES[name], "D", cfg.d)
 
 
+def word_vectors(mod, k: int) -> WordVectors:
+    """Text's fixed table, one row of k numbers per word, fitted on the background corpus."""
+    return WordVectors.fit(mod.background_corpus(50000, np.random.default_rng([1000, 9])), len(mod.VOCAB), k)
+
+
 def build(name: str, cfg: Config, cache: Path) -> dict[str, np.ndarray]:
     """X, targets, labels and evidence masks per split (plus display payloads), cached as .npz.
 
@@ -53,8 +58,7 @@ def build(name: str, cfg: Config, cache: Path) -> dict[str, np.ndarray]:
            for s, (n, seed) in SPLITS.items()}
     dc = d - cfg.p
     if spec.domain == "text":
-        corpus = mod.background_corpus(50000, np.random.default_rng([1000, 9]))
-        embed = WordVectors.fit(corpus, len(mod.VOCAB), dc)
+        embed = word_vectors(mod, dc)
     else:
         embed = PCA.fit(raw["train"].feats, dc)
     pos = positions(spec.layout, spec.shape, cfg.p)

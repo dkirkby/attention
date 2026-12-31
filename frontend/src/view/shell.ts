@@ -5,7 +5,7 @@
 import type { Domain } from "../model/types";
 import { ACTS, DOMAIN_IDS, type Act, type DomainId, type Store } from "../state";
 import { h } from "./dom";
-import { tokenName, tokenNoun } from "./tokens/names";
+import { tokenName, tokenNouns } from "./tokens/names";
 
 export const ACT_TITLES: Record<Act, string> = {
   1: "1 · Why attention?",
@@ -15,6 +15,9 @@ export const ACT_TITLES: Record<Act, string> = {
 
 /** The student guide, on GitHub where its links and math render. */
 export const WALKTHROUGH_URL = "https://github.com/dkirkby/attention/blob/main/WALKTHROUGH.md";
+
+/** The tool that comes before this one, opened where it turns this domain's tokens into vectors. */
+export const tokensUrl = (domain: DomainId): string => `https://dkirkby.github.io/tokens/#act2/${domain}`;
 
 const DOMAIN_LABELS: Record<DomainId, string> = { audio: "Audio", image: "Image", text: "Text" };
 
@@ -144,7 +147,7 @@ export function buildShell(store: Store, domains: Map<string, Domain>): Shell {
     const dom = domains.get(st.domain)!;
     const ex = dom.examples[st.example];
     exLabel.textContent = `Example ${st.example + 1} of ${dom.examples.length}`;
-    summary.textContent = `${dom.title}: ${dom.summary} · ${dom.n} ${tokenNoun(dom)}s · d = ${dom.d} · target: ${tokenName(dom, ex, ex.target)}`;
+    summary.textContent = `${dom.title}: ${dom.summary} · ${dom.n} ${tokenNouns(dom)} · d = ${dom.d} · target: ${tokenName(dom, ex, ex.target)}`;
   };
   store.subscribe(render);
   render();

@@ -13,7 +13,7 @@ import { MODES, type Domain, type Mode } from "../model/types";
 import type { State, Store } from "../state";
 import { h } from "./dom";
 import type { Stream } from "./stream";
-import { tokenDesc, tokenNoun } from "./tokens/names";
+import { tokenDesc, tokenNoun, tokenNouns } from "./tokens/names";
 
 const MODE_NAMES: Record<Mode, string> = {
   alone: "Alone",
@@ -33,7 +33,7 @@ const TAKEAWAY: Record<Mode, string> = {
 const WHERE: Record<Domain["id"], string> = {
   audio: "The echo keeps its note's pitch but loses its timbre. The note that made it is earlier in the clip.",
   image: "A faint compact source: star or small galaxy? Only the seeing, measured on a bright star elsewhere in the field, can tell.",
-  text: "Each ambiguous word has four senses. One cue word elsewhere in the sentence says which is meant.",
+  text: "Each ambiguous word has four senses. Cue words elsewhere in the sentence, sometimes just one, say which is meant.",
 };
 
 function howText(dom: Domain, mode: Mode): string {
@@ -46,7 +46,7 @@ function howText(dom: Domain, mode: Mode): string {
     case "local":
       return dom.layout === "grid"
         ? `A learned weighting of the ${(2 * r + 1) ** 2} patches around the target.`
-        : `A learned weighting of the ${2 * r + 1} ${tokenNoun(dom)}s around the target (±${r}).`;
+        : `A learned weighting of the ${2 * r + 1} ${tokenNouns(dom)} around the target (±${r}).`;
     case "attention":
       return "Weights computed from the tokens themselves: softmax(q·k / √dₖ).";
   }
@@ -155,7 +155,7 @@ export function mountAct1(sim: HTMLElement, out: HTMLElement, store: Store, doma
       self < 1 - 1e-9 ? `, ${pct(share)} of the weight off the target.` : ".",
       ...(miss ? [h("span", { class: "miss" }, " Here attention mostly misses it: this example is one of the exceptions counted below.")] : []),
       ...(foundButWrong
-        ? [h("span", { class: "miss" }, ` Attention found the deciding ${tokenNoun(d)}${ex.evidence.length > 1 ? "s" : ""} here, but the readout still got the class wrong: finding the right tokens is necessary, not sufficient.`)]
+        ? [h("span", { class: "miss" }, ` Attention found the deciding ${ex.evidence.length > 1 ? tokenNouns(d) : tokenNoun(d)} here, but the readout still got the class wrong: finding the right tokens is necessary, not sufficient.`)]
         : []),
     );
 
@@ -176,7 +176,7 @@ export function mountAct1(sim: HTMLElement, out: HTMLElement, store: Store, doma
       const lo = Math.min(...d.stage0.evidence);
       const hi = Math.max(...d.stage0.evidence);
       const range = lo.toFixed(2) === hi.toFixed(2) ? pct(lo) : `${pct(lo)}–${pct(hi)}`;
-      rate.textContent = `Across held-out test examples, the deciding ${tokenNoun(d)}s get most of the weight off the target in ${range} of them, depending on the class (Stage 0, 3 seeds).`;
+      rate.textContent = `Across held-out test examples, the deciding ${tokenNouns(d)} get most of the weight off the target in ${range} of them, depending on the class (Stage 0, 3 seeds).`;
       rate.hidden = false;
     } else rate.hidden = true;
   };

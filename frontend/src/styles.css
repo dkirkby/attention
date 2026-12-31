@@ -164,7 +164,10 @@ a.next-act { color: var(--ink); }
 .token-view { display: flex; justify-content: center; width: 100%; }
 .stream-controls { display: flex; gap: 8px; align-items: center; min-height: 0; }
 .stream-controls:empty { display: none; }
-.stream-arrow { margin: 0; }
+.stream-arrow { margin: 0; text-align: center; }
+.stream-arrow a { color: inherit; }
+.stream-arrow a:hover { color: var(--ink); }
+.stream-note { margin: 0; max-width: 60ch; font-size: 0.78rem; color: var(--ink-dim); text-align: center; text-wrap: balance; }
 .stream-caption { margin: 0; font-variant-numeric: tabular-nums; }
 .xbars-wrap { width: 100%; max-width: 640px; }
 

@@ -6,6 +6,7 @@ import pytest
 import torch
 
 from attention import export
+from attention.domains import text
 from attention.model import MODES, ContextModel, neighbours
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,6 +53,16 @@ def test_attention_trace_is_consistent():
 
 def test_rounding():
     assert export.r7([1.23456789, -0.000123456789]) == [1.234568, -0.0001234568]
+
+
+def test_written_sentences_are_fair_text_examples():
+    """Same length, words and rules as the generator's: only the target's own sense is cued."""
+    for sentence, word, sense in export.WRITTEN_TEXT:
+        words = sentence.split()
+        assert len(words) == text.SPEC.shape[0] and set(words) <= set(text.VOCAB)
+        assert words.count(word) == 1
+        cued = {c for c, cues in zip(text.SPEC.classes, text.CUES[word]) if set(cues) & set(words)}
+        assert cued == {sense}, sentence
 
 
 @needs_snapshot

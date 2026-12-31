@@ -36,7 +36,7 @@ import { DOMAIN_IDS, type Cause, type State, type Store } from "../state";
 import { fmt, h, s, sub } from "./dom";
 import type { Stream } from "./stream";
 import { labelPlacer, svgSub } from "./svg";
-import { tokenDesc, tokenNoun } from "./tokens/names";
+import { tokenDesc, tokenNoun, tokenNouns } from "./tokens/names";
 
 const ROLE_OF: Record<MatrixName, "q" | "k" | "v"> = { W_Q: "q", W_K: "k", W_V: "v" };
 const TEX_OF: Record<MatrixName, string> = { W_Q: "W_Q", W_K: "W_K", W_V: "W_V" };
@@ -335,7 +335,7 @@ export function mountAct3(bodies: HTMLElement[], store: Store, domains: Map<stri
         "\\htmlClass{term-q}{Q} = X\\htmlClass{term-q}{W_Q},\\quad \\htmlClass{term-k}{K} = X\\htmlClass{term-k}{W_K},\\quad \\htmlClass{term-v}{V} = X\\htmlClass{term-v}{W_V}",
       ),
     );
-    mats.setAttribute("title", `${d.n} ${tokenNoun(d)}s × d = ${d.d}; Q, K, V are ${d.n} × 2. Outlined: the target's row; dashed: the selected token's. Hatched cells are negative.`);
+    mats.setAttribute("title", `${d.n} ${tokenNouns(d)} × d = ${d.d}; Q, K, V are ${d.n} × 2. Outlined: the target's row; dashed: the selected token's. Hatched cells are negative.`);
 
     // the plane
     const { Q, K } = tr;

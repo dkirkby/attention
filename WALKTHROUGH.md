@@ -50,7 +50,7 @@ the sequence settles it.
 |---|---|---|---|
 | **Audio: Echoes** | 16 frames of sound, 0.2 s each | a faint echo: which instrument made it? | The echo keeps its note's pitch but loses its timbre. The original note, earlier in the clip, still has the timbre. |
 | **Image: Sky image** | a 4×4 grid of patches of a sky field | a faint compact source: star or galaxy? | The *seeing* (the blur from the atmosphere) is shared across the image. It can be measured only on a bright star somewhere else in the field. |
-| **Text** | a 12-word sentence | an ambiguous word (*pitch*, *range*, *scale*, *bar*, *record*, *ring*): music, sport, nature or money? | One cue word elsewhere in the sentence belongs to the intended sense alone. |
+| **Text** | a 12-word sentence | an ambiguous word (*pitch*, *range*, *scale*, *bar*, *record*, *ring*): music, sport, nature or money? | Cue words elsewhere in the sentence, sometimes just one, belong to the intended sense alone. |
 
 **Try it.** In Audio, press **▶ Play clip**, then click frame 5 and press **▶ Play
 selected frame**. Then click frame 2 and play it. Frame 5 is a faint echo of frame 2's
@@ -62,6 +62,11 @@ Under the token view, the arrow "↓ each token becomes a vector" points to the
 **embedding bars** $X_1 \dots X_n$. Each column holds one token's $d$ numbers ($d = 8$
 for audio and image, $d = 16$ for text). From here on, attention sees only these
 vectors. This is why the same machinery works on sound, pixels and words.
+
+How a sound, a patch of sky or a word becomes a vector is a story of its own. The
+[Tokens Explorer](https://dkirkby.github.io/tokens/) tells it, and comes before this one.
+Its text story ends with a puzzle: the word *ring* has a single vector, whatever the
+sentence around it. This explorer picks up there.
 
 The embeddings carry **content only**: what is in the token, not where it is. Keep
 that in mind. It comes back at the very end.
@@ -153,15 +158,31 @@ far below.
 
 **Text, example 2:** <https://dkirkby.github.io/attention/#act1/text/e2/attention>
 
-The target is *bar* (word 9), and the cue is *tempo* (word 7), so the sense is music.
+> the gymnast saw the jeweler with a diamond ring near the bar
+
+The target is *bar* (word 12), and the cue is *gymnast* (word 2), so the sense is sport.
 Step through the four cards:
 
-- **Uniform** says *sport*: the sentence also holds *umpire* and *referee*, cues for
-  other ambiguous words.
-- **Local** is wrong too, even though *tempo* is only two words away and inside its
-  window. The window's weights are fixed per offset, so it cannot know *which*
-  neighbour is the cue in this sentence.
-- **Attention** puts most of its weight on *tempo*.
+- **Uniform** says *nature*. *Gymnast* is only one word in twelve, and the average
+  drowns it.
+- **Local** says *nature* too. *Gymnast* is ten words back, far outside its window.
+- **Attention** puts about 96% of its weight on *gymnast*.
+
+**The same sentence, another target.** Now open example 4:
+<https://dkirkby.github.io/attention/#act1/text/e4/attention>. The words are the same, but the
+target is *ring* (word 9). Its weight goes to *diamond* and *jeweler*, about half each,
+and the sense is money. One sentence, two targets, two different sets of weights: each
+word asks its own question.
+
+**The same word, another sentence.** In example 3 the target is *bar* again:
+<https://dkirkby.github.io/attention/#act1/text/e3/attention>. Its vector $X$ is the same as in
+example 2, number for number. This time the weight goes to *lagoon*, *sand* and *tide*,
+and the sense is nature. Now click **Local window**. It is wrong, even though *sand* is
+right beside *bar*. The window's weights are fixed per offset, so it cannot know *which*
+neighbour is the cue in this sentence.
+
+Examples 5 and 6 make the same point with *pitch*. Both sentences end "and then there
+was a small pitch", and only the second word says which kind.
 
 That is the key idea of Act 1. Attention chooses its weights from the **content** of
 the tokens, separately for every input. The other modes use weights fixed in advance.
@@ -175,17 +196,23 @@ Attention finds the star and is confident. Compare the test accuracies on the ca
 in this domain uniform does better than in the others, but attention is still about
 20 points ahead.
 
-The sentences read like word salad. That is on purpose: the model reads a bag of
-words, and its embeddings say nothing about order. See the end of Act 3.
+**Where the sentences come from.** Examples 1 to 7 were written for this page. The
+models were trained and tested on random sentences made from the same words, and
+example 8 is one of those: <https://dkirkby.github.io/attention/#act1/text/e8>. It reads like
+word salad, and that does no harm: the model sees a bag of words, and its embeddings say
+nothing about order (see the end of Act 3). The random sentences are also harder. Each one
+holds several ambiguous words, and each of those has its own cue. The test accuracies
+on the cards are for random sentences.
 
 ### Step 6: honest exceptions
 
 Attention is not magic, and the explorer says so when an example goes against the
 rule:
 
-- **Text, example 5:** <https://dkirkby.github.io/attention/#act1/text/e5/attention>.
-  The cue (*champion*, word 12) gets little weight. The panel flags this as "one of
-  the exceptions". The panel's last line gives the measured rate for each class: the
+- **Text, example 8:** <https://dkirkby.github.io/attention/#act1/text/e8/attention>.
+  The cue (*champion*, word 12) gets only about 3% of the weight, although the prediction
+  is right. We chose this random sentence because attention misses its cue. The panel
+  flags it as "one of the exceptions". The panel's last line gives the measured rate for each class: the
   deciding tokens get most of the weight in roughly 91–94% of test examples.
 - **Image, example 7:** <https://dkirkby.github.io/attention/#act1/image/e7/attention>.
   Attention does find both stars. Nearly all the weight that leaves the target lands
@@ -239,7 +266,7 @@ Clicking a token selects a **key** to inspect.
 
 Each token has a query and a key, both 2-D vectors here ($d_k = 2$). Because they are
 2-D, the **compass** shows them exactly, with no projection. The red arrow is the
-target's query, $q_9$ (*bar*). The teal arrows are the keys of all 12 words.
+target's query, $q_{12}$ (*bar*). The teal arrows are the keys of all 12 words.
 
 The **score** of a key is its dot product with the query:
 
@@ -250,8 +277,8 @@ angles scores zero, and one pointing away scores negative. The dashed line drops
 selected key onto the query's direction. That shadow, times $|q|$, is the score.
 
 **Try it.** Click a few keys on the compass, or click words in the token stream. The
-sentence under the compass gives each key's numbers. Then open the key of *tempo*:
-<https://dkirkby.github.io/attention/#act2/text/e2/t7>. It has the top score of all
+sentence under the compass gives each key's numbers. Then open the key of *gymnast*:
+<https://dkirkby.github.io/attention/#act2/text/e2/t2>. It has the top score of all
 the keys.
 
 The heatmap below is the whole **score matrix** $S = QK^\top$: every query against
@@ -259,8 +286,8 @@ every key. Act 2 uses one row of it, the target's, which is outlined. The select
 key's column is dashed.
 
 > **Ask yourself:** the query and the keys are computed from the same embeddings.
-> What makes the query of *bar* line up with the key of *tempo* and not with
-> *referee*?
+> What makes the query of *bar* line up with the key of *gymnast* and not with
+> *diamond*?
 
 <details><summary>Answer</summary>
 
@@ -272,7 +299,7 @@ about these matrices.
 ### Step 2: Scale, $\div\sqrt{d_k}$
 
 The top of the card reports what dividing by $\sqrt{2} \approx 1.41$ does in the
-trained model. *Tempo*'s weight is about 86% with the scale and about 96% without it.
+trained model. *Gymnast*'s weight is about 96% with the scale and 99% without it.
 At $d_k = 2$ the scale is a small correction.
 
 Below that is a **stress test** on random vectors, *not* the trained model. It shows
@@ -282,7 +309,7 @@ $d_k$ components, 64 times for each setting.
 **Try it.**
 
 1. Leave "Divide the scores by √dₖ" checked, and slide $d_k$ from 2 to 512. The
-   median top weight stays about the same (near 0.27).
+   median top weight stays about the same (between 0.24 and 0.27).
 2. Uncheck the box and slide again. The top weight climbs toward 1, and the entropy
    falls toward 0 bits. The softmax puts all its weight on one key.
 
@@ -300,14 +327,14 @@ The bars show the resulting weights. They are all positive and **sum to 1**, as 
 line under the bars confirms. These are the same weights drawn as arcs in the token
 stream, and they are what Act 1 called attention's $\alpha$.
 
-**Try it: drag a score.** With *tempo* selected
-(<https://dkirkby.github.io/attention/#act2/text/e2/t7>), drag the slider under the
-bars to the left. As *tempo*'s score falls, its weight shrinks, and the softmax hands
-the weight to the other words. Watch the **Mix** card: near the left end, the
-prediction flips away from music. Press **Reset**.
+**Try it: drag a score.** With *gymnast* selected
+(<https://dkirkby.github.io/attention/#act2/text/e2/t2>), drag the slider under the
+bars to the left. As *gymnast*'s score falls, its weight shrinks, and the softmax hands
+the weight to the other words. Watch the **Mix** card: the prediction flips away from
+sport. Press **Reset**.
 
-Now select *referee* (<https://dkirkby.github.io/attention/#act2/text/e2/t10>) and
-drag its score to the right. *Bar* becomes a sport bar. One score controls where the
+Now select *diamond* (<https://dkirkby.github.io/attention/#act2/text/e2/t8>) and
+drag its score to the right. The *bar* becomes a bar of gold: the sense is money. One score controls where the
 context comes from. That is exactly the lever $W_Q$ and $W_K$ learn to set.
 
 ### Step 4: Mix, $\times V$
@@ -315,7 +342,7 @@ context comes from. That is exactly the lever $W_Q$ and $W_K$ learn to set.
 Each token's **value** $v_j$ is a 2-D point in the plane ($d_v = 2$). The output is
 their weighted sum:
 
-$$z_9 = \sum_j \alpha_{9j}\, v_j$$
+$$z_{12} = \sum_j \alpha_{12,j}\, v_j$$
 
 Because the weights are positive and sum to 1, $z$ is the **centre of mass** of the
 value dots, each weighted by its α. The sentence below the plane writes out the
@@ -519,7 +546,7 @@ flowchart LR
 
 ### Questions to take away
 
-1. In Act 1, the local window failed on text example 2 even though the cue was inside
+1. In Act 1, the local window failed on text example 3 even though the cue was inside
    its reach. What would a window need, to succeed there? Is that still a window?
 2. The stress test used random vectors. Why would a *trained* model with large $d_k$
    face the same problem at the start of training?

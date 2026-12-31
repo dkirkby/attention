@@ -12,8 +12,9 @@ import type { Domain, Example } from "../model/types";
 import type { Act, Cause, State, Store } from "../state";
 import { h, s, fmt } from "./dom";
 import { audioBackdrop, loadPcm, Player, wavePath, WAVE_H, WAVE_W, type AudioExtras } from "./tokens/audio";
+import { tokensUrl } from "./shell";
 import { drawField, imageBackdrop, patchCanvas } from "./tokens/image";
-import { tokenLabel, tokenName, tokenNoun } from "./tokens/names";
+import { tokenLabel, tokenName, tokenNoun, tokenNouns } from "./tokens/names";
 
 const BARS_W = 640;
 const BAR_HALF = 12; // half-width of a component bar at the domain's scale
@@ -27,11 +28,22 @@ const ARC_MIN = 0.01; // weights below this draw no arc (they are still in the A
 
 export type ArcSource = (st: State) => number[] | null;
 
+/** Text only: who wrote this sentence, and what the models were trained and tested on. */
+function sentenceNote(dom: Domain, ex: Example): string {
+  if (dom.kind !== "text") return "";
+  const k = dom.examples.findIndex((e) => !e.payload?.written);
+  return ex.payload?.written
+    ? `Written for this page. The models were trained and tested on random sentences made from the same words, like Example ${k + 1}.`
+    : "One of the random sentences: the models were trained and tested on thousands like it. Each holds several ambiguous words, and each of those has its own cue.";
+}
+
 export class Stream {
   readonly el: HTMLElement;
   private view = h("div", { class: "token-view" });
   private caption = h("p", { class: "stream-caption" });
   private controls = h("div", { class: "stream-controls" });
+  private note = h("p", { class: "stream-note" });
+  private origin = h("a", { target: "_blank", rel: "noopener" }, "How? Tokens Explorer ↗");
   private bars = s("svg", { class: "xbars", role: "img" });
   private buttons: HTMLButtonElement[] = [];
   private columns: SVGGElement[] = [];
@@ -51,7 +63,8 @@ export class Stream {
       { class: "stream" },
       this.view,
       this.controls,
-      h("p", { class: "stream-arrow", "aria-hidden": "true" }, "↓ each token becomes a vector"),
+      this.note,
+      h("p", { class: "stream-arrow" }, h("span", { "aria-hidden": "true" }, "↓ "), "each token becomes a vector · ", this.origin),
       h("div", { class: "xbars-wrap" }, this.bars),
       this.caption,
     );
@@ -95,6 +108,9 @@ export class Stream {
   private build(dom: Domain, ex: Example): void {
     this.view.replaceChildren();
     this.controls.replaceChildren();
+    this.note.textContent = sentenceNote(dom, ex);
+    this.note.hidden = dom.kind !== "text";
+    this.origin.href = tokensUrl(dom.id);
     this.buttons = [];
     this.canvas = null;
     const n = ex.X.length;
@@ -153,7 +169,7 @@ export class Stream {
       this.buttons.push(b);
     }
     layer.setAttribute("role", "group");
-    layer.setAttribute("aria-label", `${n} ${tokenNoun(dom)}s; arrow keys move the selection`);
+    layer.setAttribute("aria-label", `${n} ${tokenNouns(dom)}; arrow keys move the selection`);
     layer.addEventListener("keydown", (e) => this.key(e, dom, ex));
     this.arcs.setAttribute("class", `arcs arcs-${dom.kind}`);
     this.view.append(this.arcs);

@@ -27,11 +27,30 @@ import numpy as np
 import torch
 
 from . import domains
+from .data import word_vectors
 from .domains import astro, echoes, text
 from .model import MODES, ContextModel, neighbours
 
 SCHEMA_VERSION = 1
-N_EXAMPLES = 8  # display examples: the first 8 / n_classes of each class in the display split
+N_EXAMPLES = 8  # audio and image: the first 8 / n_classes of each class in the display split
+# Text's display examples are written to be read, except the last (notes/stage8.md). The models
+# are trained and tested on the generator's random sentences, which are not readable: each packs
+# in four or five ambiguous words, each with a cue. These sentences use the same 98 words and the
+# same fixed vectors, so nothing is retrained. One sentence is used twice, with two targets; the
+# two are not neighbours, because Act 3's "Next example" shows X, Q, K, V and α all changing.
+# (sentence, the target word, its class)
+WRITTEN_TEXT = (
+    ("the gymnast saw the tenor record a small album by the piano", "record", "music"),
+    ("the gymnast saw the jeweler with a diamond ring near the bar", "bar", "sport"),
+    ("we saw the big tide by the sand bar near the lagoon", "bar", "nature"),
+    ("the gymnast saw the jeweler with a diamond ring near the bar", "ring", "money"),
+    ("the singer saw the accountant and then there was a small pitch", "pitch", "music"),
+    ("the investor saw the gymnast and then there was a small pitch", "pitch", "money"),
+    ("the climber saw the glacier and the peak of the old range", "range", "nature"),
+)
+# The last example is the first sentence of the random display split whose cue attention misses:
+# it shows what the models trained on, and that attention can look away from the cue.
+RANDOM_TEXT = 4
 STEP_BATCH = 256
 # Per domain, three learning rates that each lower the loss in one step from random W
 # (notes/stage1.md). Text's are the same ladder a decade lower: since Stage 3's four-sense
@@ -213,8 +232,32 @@ def _echo_tokens(disp: dict, i: int) -> tuple[list[str], list[str]]:
     return labels, kinds
 
 
+def _text_example(ids: np.ndarray, X: np.ndarray, target: int, label: int, written: bool) -> dict:
+    own = set(int(c) for c in text._cue_ids[ids[target]].ravel())  # VOCAB starts with AMBIGUOUS
+    return {"X": r7(X), "target": target, "label": label, "tokens": [text.VOCAB[j] for j in ids],
+            "evidence": [j for j, w in enumerate(ids) if int(w) in own], "payload": {"written": written}}
+
+
+def _text_examples(disp: dict) -> list[dict]:
+    """The written sentences, then one of the random ones."""
+    embed = word_vectors(text, disp["X_display"].shape[-1])
+    # the refitted table must be the one the models were trained on
+    if not np.allclose(embed(disp["display_ids"]), disp["X_display"], atol=1e-5):
+        raise ValueError("the word vectors no longer reproduce the trained models' X: run `attention train`")
+    out = []
+    for sentence, word, sense in WRITTEN_TEXT:
+        words = sentence.split()
+        ids = np.array([text.INDEX[w] for w in words])
+        out.append(_text_example(ids, embed(ids), words.index(word), text.SPEC.classes.index(sense), True))
+    i = RANDOM_TEXT
+    out.append(_text_example(disp["display_ids"][i], disp["X_display"][i], int(disp["t_display"][i]), int(disp["y_display"][i]), False))
+    return [{"id": f"e{k}", **ex} for k, ex in enumerate(out)]
+
+
 def _examples(name: str, bundle: dict, audio_dir: Path) -> list[dict]:
     disp = bundle["display"]
+    if name == "text":
+        return _text_examples(disp)
     y = disp["y_display"]
     per_class = N_EXAMPLES // len(np.unique(y))
     picks = sorted(i for c in np.unique(y) for i in np.flatnonzero(y == c)[:per_class])
@@ -235,20 +278,13 @@ def _examples(name: str, bundle: dict, audio_dir: Path) -> list[dict]:
                 w.setframerate(echoes.SR)
                 w.writeframes(pcm.tobytes())
             ex["payload"] = {"wav": fname, "sample_rate": echoes.SR, "samples_per_token": echoes.SLOT}
-        elif name == "astro":
+        else:
             kind = disp["display_kind"][i]
             ex["tokens"] = [f"#{j + 1}" for j in range(kind.size)]
             ex["token_kind"] = [ASTRO_KINDS[k_] for k_ in kind]
             ex["evidence"] = [int(j) for j in np.flatnonzero(kind == astro.STAR)]
             img = astro.image(disp["display_pixels"][i])
             ex["payload"] = {"pixels": np.round(img, 2).tolist(), "stretch": astro.STRETCH, "patch": astro.PATCH}
-        else:
-            ids = disp["display_ids"][i]
-            words = [text.VOCAB[j] for j in ids]
-            ex["tokens"] = words
-            a = text.AMBIGUOUS.index(words[ex["target"]])
-            own = set(int(c) for c in text._cue_ids[a].ravel())
-            ex["evidence"] = [int(j) for j, w in enumerate(ids) if int(w) in own]
         examples.append(ex)
     return examples
 
