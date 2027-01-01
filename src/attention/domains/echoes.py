@@ -1,9 +1,10 @@
 """Audio candidate: what made this echo?
 
 A clip of 16 frames (0.2 s each). Four to six brief notes start in different
-frames, each with its own pitch and one of four timbres. Every note echoes once, 3 to 10
-frames later, faint and without its overtones, as air takes the highs out of
-an echo: the echo keeps the note's pitch and loses its timbre.
+frames, each with its own pitch and one of four timbres. Every note echoes once, faint and
+without its overtones, as air takes the highs out of an echo: the echo keeps the note's pitch
+and loses its timbre. The delay is the same for every note in a clip, as from one distant
+wall, and differs from clip to clip (3 to 10 frames), so no fixed offset finds the source.
 
 Four timbres, a 2x2 of overtone recipes (odd overtones yes/no, octave
 overtones yes/no). Two were not enough: the model added "is mellow" to its
@@ -34,7 +35,7 @@ SR = 8000
 SLOT = 1600  # 0.2 s per frame
 N_FRAMES = SPEC.shape[0]
 N_SOURCES = (4, 6)
-DELAY = (3, 10)  # frames from a note to its echo
+DELAY = (3, 10)  # frames from a note to its echo: one draw per clip
 AMP = (0.5, 0.8)
 ECHO_GAIN = (0.25, 0.4)
 NOISE = 0.01
@@ -117,16 +118,13 @@ def generate(n: int, rng: np.random.Generator, payload: bool = False) -> Batch:
         pcs = _spaced_pitches(k, rng)  # distinct pitches, so a pitch names one note
         tim = rng.integers(0, len(TIMBRES), k)
         tim[0] = label[i]  # note 0 makes the target's echo
-        d0 = rng.integers(DELAY[0], DELAY[1] + 1)
-        s0 = rng.integers(0, N_FRAMES - d0)
-        t0 = s0 + d0
+        delay = int(rng.integers(DELAY[0], DELAY[1] + 1))
+        s0 = int(rng.integers(0, N_FRAMES - delay))
+        t0 = s0 + delay
         onsets = [s0]
         free = [f for f in range(N_FRAMES) if f not in (s0, t0)]
         onsets += list(rng.choice(free, k - 1, replace=False))
-        echoes = [t0]
-        for j in range(1, k):
-            ok = [d for d in range(DELAY[0], DELAY[1] + 1) if onsets[j] + d != t0]
-            echoes.append(onsets[j] + int(rng.choice(ok)))  # may fall past the end of the clip
+        echoes = [f + delay for f in onsets]  # no two in one frame; may fall past the end of the clip
         for j in range(k):
             midi = 60 + pcs[j]
             amp = rng.uniform(*AMP)

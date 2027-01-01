@@ -33,6 +33,10 @@ from .model import MODES, ContextModel, neighbours
 
 SCHEMA_VERSION = 1
 N_EXAMPLES = 8  # audio and image: the first 8 / n_classes of each class in the display split
+# The display clip shown first, out of those. The explorer opens on it, so it is one where alone,
+# uniform and local are all wrong (each is, on over half of the test clips); in the first clip
+# of the split two of them guess right.
+OPENING_CLIP = 8
 # Text's display examples are written to be read, except the last (notes/stage8.md). The models
 # are trained and tested on the generator's random sentences, which are not readable: each packs
 # in four or five ambiguous words, each with a cue. These sentences use the same 98 words and the
@@ -285,6 +289,8 @@ def _examples(name: str, bundle: dict, audio_dir: Path) -> list[dict]:
     picks = sorted(i for c in np.unique(y) for i in np.flatnonzero(y == c)[:per_class])
     examples = []
     if name == "echoes":
+        picks.remove(OPENING_CLIP)
+        picks.insert(0, OPENING_CLIP)
         waves = disp["display_wave"]
         scale = 0.9 / np.abs(waves[picks]).max()  # one gain for every clip, so loudness compares
     if name == "astro":

@@ -116,6 +116,9 @@ together.
   a decade lower than the others' (0.003, 0.01, 0.03), because 0.1 overshoots from
   random W.
 - **Nothing animates without a click.** Reduced motion turns animation off.
+- **The audio opens on a chosen clip** (`OPENING_CLIP` in `export.py`): one where alone, uniform
+  and local are all wrong. After any change to `echoes.py`, choose it again and re-read the
+  walkthrough's audio steps.
 - **Text's display examples are written, except the last** (`WRITTEN_TEXT` in `export.py`):
   readable sentences from the generator's own words, each with cues for one sense of its
   target only. The models are trained and tested on the random sentences, and the page says

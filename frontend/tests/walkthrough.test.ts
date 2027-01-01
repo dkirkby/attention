@@ -48,20 +48,24 @@ describe("WALKTHROUGH.md", () => {
 
   it("describes audio example 1", () => {
     const e = ex("audio", 1);
-    expect([e.target + 1, e.evidence.map((j) => j + 1)]).toEqual([5, [2]]);
-    expect(e.token_kind![1]).toBe("flute F4");
-    expect(e.token_kind![4]).toBe("echo of F4");
+    expect([e.target + 1, e.evidence.map((j) => j + 1)]).toEqual([12, [2]]);
+    expect(e.token_kind![1]).toBe("clarinet C4");
+    expect(e.token_kind![11]).toBe("echo of C4");
+    // the other echo, after the same delay, and three notes too late to echo
+    expect([e.token_kind![0], e.token_kind![10]]).toEqual(["flute A#4", "echo of A#4"]);
+    expect(e.token_kind!.filter((k) => k.includes("echo"))).toHaveLength(2);
+    expect(e.token_kind!.slice(6).filter((k) => k !== "silence" && !k.includes("echo"))).toHaveLength(3);
     const notes = (name: string) => e.token_kind!.filter((k) => k.startsWith(name)).length;
-    expect([notes("clarinet"), notes("flute")]).toEqual([2, 1]);
-    expect(says("audio", 1, "alone")).not.toBe("flute");
-    expect(says("audio", 1, "uniform")).toBe("clarinet");
-    expect(says("audio", 1, "local")).not.toBe("flute");
+    expect([notes("brass"), notes("clarinet")]).toEqual([3, 1]);
+    expect(says("audio", 1, "alone")).not.toBe("clarinet");
+    expect(says("audio", 1, "uniform")).toBe("brass");
+    expect(says("audio", 1, "local")).not.toBe("clarinet");
     const reach = context("audio", 1, "local").alpha.flatMap((a, j) => (a > 0 ? [j + 1] : []));
-    expect(reach).toEqual([3, 4, 5, 6, 7]);
+    expect(reach).toEqual([10, 11, 12, 13, 14]);
     const a = context("audio", 1, "attention").alpha;
-    expect(says("audio", 1, "attention")).toBe("flute");
+    expect(says("audio", 1, "attention")).toBe("clarinet");
     expect(pct(a[1])).toBe(44);
-    expect(pct(evidenceWeight(a, e) / (1 - a[4]))).toBe(85);
+    expect(pct(evidenceWeight(a, e) / (1 - a[11]))).toBe(83);
   });
 
   it("describes the text examples", () => {
@@ -166,16 +170,17 @@ describe("WALKTHROUGH.md", () => {
   });
 
   it("says what breaking the math does to audio example 1", () => {
-    expect(act2("audio", 1).says).toBe("flute");
-    expect(act2("audio", 1, "no_softmax").says).toBe("clarinet");
+    expect(act2("audio", 1).says).toBe("clarinet");
+    expect(act2("audio", 1, "no_softmax").says).toBe("flute");
     expect(Math.min(...act2("audio", 1, "no_softmax").weights)).toBeLessThan(0);
-    expect(act2("audio", 1, "no_scale").says).toBe("flute");
-    expect(act2("audio", 1, "k_for_v").says).toBe("clarinet");
+    expect(act2("audio", 1, "no_scale").says).toBe("clarinet");
+    expect(act2("audio", 1, "k_for_v").says).toBe("organ");
   });
 
   it("quotes Act 3's losses and predictions", () => {
     const D = byId.audio;
-    const e = ex("audio", 1);
+    const e = ex("audio", 4);
+    expect(truth("audio", 4)).toBe("flute");
     const now = (w: Weights) => pipeline(params(D, w), e.X, e.target, null, null);
     const pred = (w: Weights) => D.classes[argmax(now(w).probs)];
     expect([D.n * D.n, 3 * D.d * D.d_k, 3 * byId.text.d * byId.text.d_k, D.step.t.length]).toEqual([256, 48, 96, 256]);
@@ -189,11 +194,11 @@ describe("WALKTHROUGH.md", () => {
       if (i === 0) expect(pred(w)).toBe("flute");
       losses.push(loss(D, w));
     }
-    expect(losses.map((x) => x.toFixed(1))).toEqual(["5.0", "0.7", "0.2"]);
+    expect(losses.map((x) => x.toFixed(1))).toEqual(["5.1", "0.2", "0.1"]);
     expect(Math.max(...now(scaleMatrix(pretrained(D), "W_Q", 2)).weights)).toBeGreaterThan(Math.max(...now(pretrained(D)).weights));
 
     expect(flat).toContain(`Load random (seed ${D.random.seed})`);
-    expect(loss(D, random(D)).toFixed(1)).toBe("6.5");
+    expect(loss(D, random(D)).toFixed(1)).toBe("7.3");
     const run = (lr: number, n: number) => {
       const out: number[] = [];
       for (let i = 0, r = random(D); i < n; i++) {

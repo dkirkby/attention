@@ -41,6 +41,13 @@ def test_echoes_target_holds_one_echo_whose_source_is_the_evidence():
     assert (b.extra["onset_of"][i, b.extra["source"]] == 0).all()
     assert (b.extra["timbre"][i, 0] == b.label).all()
     assert (echoes.evidence(b).sum(1) == 1).all() and echoes.evidence(b)[i, b.extra["source"]].all()
+    # one delay per clip, for every echo in it, and not the same one in every clip
+    delays = []
+    for onset_of, echo_of in zip(b.extra["onset_of"], b.extra["echo_of"]):
+        d = {int(f - np.flatnonzero(onset_of == echo_of[f])[0]) for f in np.flatnonzero(echo_of >= 0)}
+        assert len(d) == 1
+        delays.append(d.pop())
+    assert set(delays) == set(range(echoes.DELAY[0], echoes.DELAY[1] + 1))
     # the echo keeps the source's pitch exactly and none of its timbre
     src, tgt = b.feats[i, b.extra["source"]], b.feats[i, b.target]
     ang = lambda v: np.arctan2(v[:, 1], v[:, 0])  # noqa: E731

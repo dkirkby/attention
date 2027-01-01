@@ -74,9 +74,9 @@ and every change made to a generator, with its reason.
 
 - A clip of 16 frames (0.2 s each, 8 kHz). Four to six brief notes start in different
   frames, at least a whole tone apart, each in one of four timbres (flute, clarinet,
-  organ, brass: a 2×2 of odd and octave overtones). Every note echoes once, 3–10 frames
-  later, faint and with its overtones gone, so an echo keeps its note's pitch and loses
-  its timbre. Echoes land on silence or over other notes.
+  organ, brass: a 2×2 of odd and octave overtones). Every note echoes once, after a
+  delay shared by the whole clip (3–10 frames, different in each clip), faint and with
+  its overtones gone, so an echo keeps its note's pitch and loses its timbre. Echoes land on silence or over other notes.
 - The target frame holds one echo: which instrument made it? The echo alone cannot tell;
   attention finds the source by **matching pitch** (content, not position: no position
   encoding is needed) and reads its timbre. Uniform averages every note's timbre; a ±2
@@ -187,7 +187,7 @@ recorded with its reason. `uv run attention gate` writes `notes/stage0.json`;
 
 **Done (27 December 2026); revised in Stage 3 (28 December).** Held-out test accuracy,
 attention vs the better of uniform and local window, and findability (worst class):
-echoes 99.9 vs 45.4 (+54.5; 99%), astro 93.9 vs 73.3 (+20.5; 90%), text (four senses)
+echoes 99.9 vs 44.6 (+55.3; 100%), astro 93.9 vs 73.3 (+20.5; 90%), text (four senses)
 97.1 vs 47.4 (+49.7; 91%). Failed: music (+26.8, but findable in only 42%), two-sense
 text (+23.6; 45%), heartbeat (−25.3).
 
@@ -409,7 +409,8 @@ Commits only when the user asks.
   a perfect-seeing view of the sky, a link back to that tool, and a test of the
   walkthrough's claims (`notes/stage8.md`).
 - **Stage 9 — changes from the instructor's review, in progress.** Group 1, display and prose
-  fixes, is done: signed colors for the score matrix, a brighter sky, steady toggles
+  fixes, is done: signed colors for the score matrix, a brighter sky, steady toggles.
+  Group 2, one echo delay per clip with the audio models retrained, is done
   (`notes/stage9.md`).
 
 ---
@@ -443,7 +444,7 @@ Run on the deployed site, or on `npm run dev` at <http://localhost:5173/attentio
 
 - [ ] Each domain loads, and its token view and $X$ bars render.
   - [x] Audio plays for the whole clip and for one frame (user, 29 December).
-  - [ ] Each echo reads `(F4)` beside its source `F4`.
+  - [ ] Each echo reads `(C4)` beside its source `C4`.
   - [ ] The sky image shows the asinh stretch.
 - [ ] Domain, example and token stay in sync across the three tabs, and the URL hash
       restores a state on reload (try `#act1/audio/e2/attention`, `#act2/text/e3/t5`).

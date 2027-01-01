@@ -52,9 +52,14 @@ the sequence settles it.
 | **Image: Sky image** | a 4×4 grid of patches of a sky field | a faint compact source: star or galaxy? | The *seeing* (the blur from the atmosphere) is shared across the image. It can be measured only on a bright star somewhere else in the field. |
 | **Text** | a 12-word sentence | an ambiguous word (*pitch*, *range*, *scale*, *bar*, *record*, *ring*): music, sport, nature or money? | Cue words elsewhere in the sentence, sometimes just one, belong to the intended sense alone. |
 
-**Try it.** In Audio, press **▶ Play clip**, then click frame 5 and press **▶ Play
-selected frame**. Then click frame 2 and play it. Frame 5 is a faint echo of frame 2's
-F4. It has the same pitch, but it sounds thinner because its overtones are gone.
+**Try it.** In Audio, press **▶ Play clip**, then click frame 12 and press **▶ Play
+selected frame**. Then click frame 2 and play it. Frame 12 is a faint echo of frame 2's
+C4. It has the same pitch, but it sounds thinner because its overtones are gone.
+
+The echo comes ten frames (two seconds) after its note, as if from a distant wall. The A#4
+in frame 1 echoes ten frames later too, in frame 11. Every echo in a clip has the same
+delay, and other clips have other delays. The last three notes come too late for their
+echoes to fit in this clip.
 
 ### Tokens become vectors
 
@@ -99,15 +104,15 @@ card shows:
 - a meter with a tick at chance level (25% for four instruments).
 
 Look at the **Alone** card. Its test accuracy is about chance. The echo really does
-not know where it came from: an F4 echo sounds the same whichever instrument played
-the F4.
+not know where it came from: a C4 echo sounds the same whichever instrument played
+the C4.
 
 ### Step 2: uniform average
 
 Click **Uniform average**: <https://dkirkby.github.io/attention/#act1/audio/e1/uniform>
 
 Faint arcs now link every frame to the target with equal weight, $1/16$. The prediction is
-still wrong (clarinet). The clip holds two clarinet notes and only one flute note, so
+still wrong (brass). The clip holds three brass notes and only one clarinet note, so
 an average of every note's timbre points the wrong way.
 
 > **Ask yourself:** the uniform average does let the right note in. Why isn't that
@@ -124,20 +129,20 @@ note. Its signal is diluted by the tokens that don't matter.
 Click **Local window**: <https://dkirkby.github.io/attention/#act1/audio/e1/local>
 
 This mode learns a weighting of the target and its neighbours, ±2 frames. It works
-like a convolution, the usual local alternative. The arcs reach frames 3 to 7. The
-source, F4 in frame 2, is three frames back, one beyond the window's reach, so the
-prediction is wrong again.
+like a convolution, the usual local alternative. The arcs reach frames 10 to 14. The
+source, C4 in frame 2, is ten frames back, far outside the window, so the prediction is
+wrong again.
 
 ### Step 4: attention
 
 Click **Attention**: <https://dkirkby.github.io/attention/#act1/audio/e1/attention>
 
-The arcs now pick out frame 2, and the prediction is **flute**, correct and confident.
+The arcs now pick out frame 2, and the prediction is **clarinet**, correct and confident.
 In the **Prediction** panel on the right:
 
-- **weights onto the target** lists the top tokens. Frame 2 (flute F4) gets about 44%,
+- **weights onto the target** lists the top tokens. Frame 2 (clarinet C4) gets about 44%,
   and the echo itself gets most of the rest;
-- the line tagged **decides** says the deciding frame gets about 85% of the weight that
+- the line tagged **decides** says the deciding frame gets about 83% of the weight that
   does not land on the target itself;
 - the **class probabilities** show what the classifier makes of that context.
 
@@ -148,6 +153,17 @@ In the **Prediction** panel on the right:
 Attention weighs tokens by how well they match the target, and an echo has the same
 pitch as itself. In this domain that does no harm: the echo's own vector adds no
 timbre, so the classifier relies on the source for that.
+</details>
+
+> **Ask yourself:** every echo in this clip comes ten frames after its note. Couldn't a
+> model just look ten frames back?
+
+<details><summary>Answer</summary>
+
+In this clip, yes. But the delay is different in other clips, anywhere from 3 to 10 frames, so
+no fixed offset works for all of them. Nor can this model work out the delay of each clip:
+its vectors say what is in a frame, not which frame it is. It finds the source by its pitch
+instead.
 </details>
 
 Now compare the four **test accuracies** on the cards. One example is an anecdote.
@@ -371,9 +387,9 @@ example, where the effects are clear:
 
 | Toggle | What to look for | In this example |
 |---|---|---|
-| **Remove the softmax** | The weights can be negative (hatched bars, hollow dots) and no longer sum to 1, so $z$ is not an average and can land far outside the values. | The prediction flips to clarinet. |
+| **Remove the softmax** | The weights can be negative (hatched bars, hollow dots) and no longer sum to 1, so $z$ is not an average and can land far outside the values. | The prediction flips to flute. |
 | **Remove ÷√dₖ** | The weights get a little sharper. | No change in the prediction: at $d_k = 2$ the scale barely matters, as the stress test predicted. |
-| **Use K in place of V** | The target blends what each token offers to be *matched by*, not what it *carries*. | The prediction flips to clarinet. |
+| **Use K in place of V** | The target blends what each token offers to be *matched by*, not what it *carries*. | The prediction flips to organ. |
 
 > **Ask yourself:** why does swapping K for V break things? Both come from the same
 > tokens.
@@ -381,8 +397,8 @@ example, where the effects are clear:
 <details><summary>Answer</summary>
 
 $W_K$ was trained to make tokens *findable* by the right query. $W_V$ was trained to
-carry the information the classifier needs, here timbre. The key of a flute note says
-"I am an F4", which is what the echo matched on. It doesn't say "I am a flute".
+carry the information the classifier needs, here timbre. The key of a clarinet note says
+"I am a C4", which is what the echo matched on. It doesn't say "I am a clarinet".
 </details>
 
 ### What Act 2 established
@@ -438,6 +454,9 @@ Press **Restore** to go back.
 Each grid has two buttons above it: **×0** and **×2** multiply every cell of that
 matrix at once, and each counts as one edit.
 
+For this step, use example 4, whose target is a flute's echo:
+<https://dkirkby.github.io/attention/#act3/audio/e4>
+
 Press **×0** under $W_Q$. Every query is now the zero vector, so every score is 0, and
 the softmax gives each frame exactly $1/16$. The arcs in the token stream and the
 violet α bars in the Proof panel all become equal, and the line under the prediction
@@ -445,9 +464,9 @@ says so. **Attention with $W_Q = 0$ is Act 1's uniform average**, and the predic
 collapses to brass.
 
 Now pick $\eta = 0.1$ and press **Step** two or three times. The batch loss is
-measured on 256 training examples. It falls from about 5.0 to 0.7 after one step, then
-to about 0.2. The gradient tells $W_Q$ which way to point the queries, and after one
-step the prediction is flute again.
+measured on 256 training examples. It falls from about 5.1 to 0.2 after one step, then
+to about 0.1. The gradient tells $W_Q$ which way to point the queries, and after one
+step the prediction is flute, as it should be.
 
 Now press **Load pre-trained**, then **×2** under $W_Q$. Every score doubles, so the
 softmax gets sharper: the top weight rises, as it did in Act 2 when you removed
@@ -456,7 +475,7 @@ $\div\sqrt{d_k}$. Press **Restore** when you are done.
 ### Step 4: start from random weights and take one step
 
 Press **Load random (seed 12345)**. The prediction is now usually wrong, and the
-batch loss is far *above* chance (about 6.5, where chance is $\ln 4 \approx 1.39$).
+batch loss is far *above* chance (about 7.3, where chance is $\ln 4 \approx 1.39$).
 The classifier was trained to read the pre-trained values. Fed meaningless ones, it
 is confidently wrong.
 
@@ -510,7 +529,7 @@ exactly 0, or about $10^{-16}$ from rounding. The prediction is unchanged.
 
 **Attention alone does not know the order of its tokens.** In mathematical terms it is
 *permutation equivariant*: shuffle the inputs and the outputs shuffle the same way.
-That is fine for the three tasks here, because none of them depends on order. Music,
+That is fine for the three tasks here, because each can be solved without it. Music,
 images and sentences generally *do* depend on order, though, and that is the job of
 **position encodings**, the next topic.
 
