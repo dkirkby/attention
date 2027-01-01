@@ -8,6 +8,7 @@
 // target, width and opacity growing with the weight, and the target's weight on
 // itself as a ring. The numbers themselves are in the Act's own panel.
 
+import { currentExample, possibleTargets } from "../model/target";
 import type { Domain, Example } from "../model/types";
 import type { Act, Cause, State, Store } from "../state";
 import { h, s, fmt } from "./dom";
@@ -44,11 +45,32 @@ function sentenceNote(dom: Domain, ex: Example): string {
     : "One of the random sentences: the models were trained and tested on thousands like it. Each holds several ambiguous words, and each of those has its own cue.";
 }
 
+export const AIM_LABEL = "Make this the target";
+
+/** What else could be the target here, or why nothing else can. */
+export function targetNote(dom: Domain, ex: Example, target: number): string {
+  const rest = possibleTargets(ex).filter((o) => o.target !== target);
+  if (rest.length) {
+    const names = rest.map((o) => tokenName(dom, ex, o.target));
+    const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0];
+    return `The target can also be ${list}. Select ${rest.length > 1 ? "one" : "it"} to switch.`;
+  }
+  switch (dom.id) {
+    case "audio":
+      return "No other frame can be the target: it must hold one echo and nothing else.";
+    case "image":
+      return "No other patch can be the target: each field has one faint source that could be a star or a galaxy.";
+    case "text":
+      return "No other word can be the target: this sentence has one ambiguous word.";
+  }
+}
+
 export class Stream {
   readonly el: HTMLElement;
   private view = h("div", { class: "token-view" });
   private caption = h("p", { class: "stream-caption" });
   private controls = h("div", { class: "stream-controls" });
+  private aims = h("p", { class: "stream-note" });
   private note = h("p", { class: "stream-note" });
   private origin = h("a", { target: "_blank", rel: "noopener" }, "How? Tokens Explorer ↗");
   private bars = s("svg", { class: "xbars", role: "img" });
@@ -74,6 +96,7 @@ export class Stream {
       h("p", { class: "stream-arrow" }, h("span", { "aria-hidden": "true" }, "↓ "), "each token becomes a vector · ", this.origin),
       h("div", { class: "xbars-wrap" }, this.bars),
       this.caption,
+      this.aims,
     );
     store.subscribe((st, prev, cause) => this.update(st, prev, cause));
     this.update(store.get(), null, "init");
@@ -94,7 +117,7 @@ export class Stream {
 
   private update(st: State, prev: State | null, cause: Cause): void {
     const dom = this.dom(st);
-    const ex = dom.examples[st.example];
+    const ex = currentExample(dom, st);
     const rebuilt = !this.shown || this.shown.domain !== st.domain || this.shown.example !== st.example;
     if (rebuilt) {
       this.player.stop();
@@ -108,6 +131,12 @@ export class Stream {
 
   private selected(st: State, ex: Example): number {
     return st.token ?? ex.target;
+  }
+
+  /** Select token j. The target is what is selected when nothing else is. */
+  private select(j: number): void {
+    const st = this.store.get();
+    this.store.set({ token: j === currentExample(this.dom(st), st).target ? null : j });
   }
 
   // ---- building ----------------------------------------------------------
@@ -171,7 +200,8 @@ export class Stream {
       };
       clip.addEventListener("click", () => void pending.then((pcm) => this.player.play(pcm)));
       note.addEventListener("click", () => {
-        const j = this.selected(this.store.get(), ex);
+        const st = this.store.get();
+        const j = this.selected(st, currentExample(dom, st));
         const k = pay.samples_per_token;
         void pending.then((pcm) => this.player.play(pcm, j * k, (j + 1) * k));
       });
@@ -187,23 +217,25 @@ export class Stream {
         h("span", { class: "token-label" }, tokenLabel(ex, j)),
       );
       if (ex.token_kind) b.title = ex.token_kind[j];
-      b.addEventListener("click", () => this.store.set({ token: j === ex.target ? null : j }));
+      b.addEventListener("click", () => this.select(j));
       layer.append(b);
       this.buttons.push(b);
     }
     layer.setAttribute("role", "group");
     layer.setAttribute("aria-label", `${n} ${tokenNouns(dom)}; arrow keys move the selection`);
-    layer.addEventListener("keydown", (e) => this.key(e, dom, ex));
+    layer.addEventListener("keydown", (e) => this.key(e, dom));
     this.arcs.setAttribute("class", `arcs arcs-${dom.kind}`);
     this.view.append(this.arcs);
 
     this.buildBars(dom, ex);
   }
 
-  private key(e: KeyboardEvent, dom: Domain, ex: Example): void {
+  private key(e: KeyboardEvent, dom: Domain): void {
+    const st = this.store.get();
+    const ex = currentExample(dom, st);
     const n = ex.X.length;
     const cols = dom.layout === "grid" ? dom.shape[1] : n;
-    const j = this.selected(this.store.get(), ex);
+    const j = this.selected(st, ex);
     const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols };
     let k: number | null = null;
     if (e.key in step) {
@@ -213,7 +245,7 @@ export class Stream {
     else if (e.key === "End") k = n - 1;
     if (k === null || k < 0 || k >= n) return;
     e.preventDefault();
-    this.store.set({ token: k === ex.target ? null : k });
+    this.select(k);
     this.buttons[k].focus();
   }
 
@@ -258,7 +290,7 @@ export class Stream {
       const label = s("text", { class: "xcol-label", x: cx, y: colH + 14, "text-anchor": "middle" }, "X");
       label.append(s("tspan", { "baseline-shift": "sub", "font-size": "75%" }, String(j + 1)));
       g.append(label);
-      g.addEventListener("click", () => this.store.set({ token: j === ex.target ? null : j }));
+      g.addEventListener("click", () => this.select(j));
       this.bars.append(g);
       this.columns.push(g);
     }
@@ -284,6 +316,16 @@ export class Stream {
       ` ${t}`,
       sel === ex.target ? " · selected" : h("span", {}, " · ", h("span", { class: "tag tag-selected" }, "selected"), ` ${tokenName(dom, ex, sel)}`),
     );
+    const own = dom.examples[st.example];
+    if (sel !== ex.target && possibleTargets(own).some((o) => o.target === sel)) {
+      const make = h("button", { type: "button" }, AIM_LABEL);
+      make.addEventListener("click", () => {
+        this.store.set({ aim: sel === own.target ? null : sel });
+        this.buttons[sel].focus({ preventScroll: true }); // this button is gone: the token keeps the keyboard's place
+      });
+      this.caption.append(" ", make);
+    }
+    this.aims.textContent = targetNote(dom, own, ex.target);
   }
 
   // ---- arcs -----------------------------------------------------------------
@@ -300,7 +342,7 @@ export class Stream {
     const box = this.view.getBoundingClientRect();
     if (!box.width) return; // hidden: the ResizeObserver redraws once shown
     const dom = this.dom(st);
-    const ex = dom.examples[st.example];
+    const ex = currentExample(dom, st);
     const seq = dom.layout === "seq";
     this.arcs.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
     // seq: arcs leave from the top of each token and bow upward; grid: centre to centre

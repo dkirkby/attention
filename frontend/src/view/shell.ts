@@ -2,6 +2,7 @@
 // (domain, example, a one-line stream summary). It renders the state and sets
 // it; it knows nothing about what the Acts draw.
 
+import { currentExample } from "../model/target";
 import type { Domain } from "../model/types";
 import { ACTS, DOMAIN_IDS, type Act, type DomainId, type Store } from "../state";
 import { h } from "./dom";
@@ -145,7 +146,7 @@ export function buildShell(store: Store, domains: Map<string, Domain>): Shell {
     for (const a of ACTS) panels[a].hidden = a !== st.act;
     domainButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(DOMAIN_IDS[i] === st.domain)));
     const dom = domains.get(st.domain)!;
-    const ex = dom.examples[st.example];
+    const ex = currentExample(dom, st);
     exLabel.textContent = `Example ${st.example + 1} of ${dom.examples.length}`;
     summary.textContent = `${dom.title}: ${dom.summary} · ${dom.n} ${tokenNouns(dom)} · d = ${dom.d} · target: ${tokenName(dom, ex, ex.target)}`;
   };

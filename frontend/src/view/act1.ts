@@ -9,6 +9,7 @@
 // findability rates); none is written into this file.
 
 import { evidenceWeight, targetContext, topTokens } from "../model/context";
+import { currentExample } from "../model/target";
 import { MODES, type Domain, type Mode } from "../model/types";
 import type { State, Store } from "../state";
 import { h } from "./dom";
@@ -63,7 +64,7 @@ function bar(frac: number, cls: string): HTMLElement {
 
 export function mountAct1(sim: HTMLElement, out: HTMLElement, store: Store, domains: Map<string, Domain>, stream: Stream): void {
   const dom = (st: State) => domains.get(st.domain)!;
-  const example = (st: State) => dom(st).examples[st.example];
+  const example = (st: State) => currentExample(dom(st), st);
 
   // ---- the context simulator ------------------------------------------------
   const where = h("p", { class: "where" });

@@ -236,10 +236,38 @@ def _echo_tokens(disp: dict, i: int) -> tuple[list[str], list[str]]:
     return labels, kinds
 
 
+# An example's `others` are the tokens besides its target that could have been the target: the
+# generator would allow them, and their class is known. Each has its own label and evidence.
+
+
+def _echo_others(disp: dict, i: int) -> list[dict]:
+    """The other frames that hold one echo and nothing else."""
+    onset, echo = disp["display_onset_of"][i], disp["display_echo_of"][i]
+    return [{"target": f, "label": int(disp["display_timbre"][i][echo[f]]), "evidence": [int(np.flatnonzero(onset == echo[f])[0])]}
+            for f in range(len(onset)) if echo[f] >= 0 and onset[f] < 0 and f != disp["t_display"][i]]
+
+
+def _cues(ids: np.ndarray, j: int) -> list[int]:
+    """Where the cues of ambiguous word j stand, for any of its senses."""
+    own = set(int(c) for c in text._cue_ids[ids[j]].ravel())  # VOCAB starts with AMBIGUOUS
+    return [k for k, w in enumerate(ids) if int(w) in own]
+
+
+def _text_others(ids: np.ndarray, target: int) -> list[dict]:
+    """The other ambiguous words whose cues all name one sense."""
+    out = []
+    for j, w in enumerate(ids):
+        if w >= text.N_WORDS or j == target:
+            continue
+        senses = [s for s in range(text.N_SENSES) if np.isin(text._cue_ids[w][s], ids).any()]
+        if len(senses) == 1:
+            out.append({"target": j, "label": senses[0], "evidence": _cues(ids, j)})
+    return out
+
+
 def _text_example(ids: np.ndarray, X: np.ndarray, target: int, label: int, written: bool) -> dict:
-    own = set(int(c) for c in text._cue_ids[ids[target]].ravel())  # VOCAB starts with AMBIGUOUS
     return {"X": r7(X), "target": target, "label": label, "tokens": [text.VOCAB[j] for j in ids],
-            "evidence": [j for j, w in enumerate(ids) if int(w) in own], "payload": {"written": written}}
+            "evidence": _cues(ids, target), "others": _text_others(ids, target), "payload": {"written": written}}
 
 
 def _text_examples(disp: dict) -> list[dict]:
@@ -302,6 +330,7 @@ def _examples(name: str, bundle: dict, audio_dir: Path) -> list[dict]:
         if name == "echoes":
             ex["tokens"], ex["token_kind"] = _echo_tokens(disp, i)
             ex["evidence"] = [int(disp["display_source"][i])]
+            ex["others"] = _echo_others(disp, i)
             pcm = np.round(np.clip(waves[i] * scale, -1, 1) * 32767).astype("<i2")
             fname = f"audio/{ex['id']}.wav"
             with wave.open(str(audio_dir / f"{ex['id']}.wav"), "wb") as w:
@@ -315,6 +344,7 @@ def _examples(name: str, bundle: dict, audio_dir: Path) -> list[dict]:
             ex["tokens"] = [f"#{j + 1}" for j in range(kind.size)]
             ex["token_kind"] = [ASTRO_KINDS[k_] for k_ in kind]
             ex["evidence"] = [int(j) for j in np.flatnonzero(kind == astro.STAR)]
+            ex["others"] = []  # a field holds one faint compact source, and only that one is ambiguous
             img = astro.image(disp["display_pixels"][i])
             ex["payload"] = {"pixels": np.round(img, 2).tolist(),
                              "sharp": np.round(astro.image(sharp.extra["pixels"][i]), 2).tolist(),

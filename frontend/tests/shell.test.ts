@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { envelope, parseWav } from "../src/model/wav";
-import { MODES } from "../src/model/types";
+import { MODES, type Domain } from "../src/model/types";
 import { DEFAULT_STATE, formatHash, parseHash, reduce, Store, type Bounds, type State } from "../src/state";
 import { arcOpacity } from "../src/view/stream";
 import { grayLevels, whiteLevel, type ImageExtras } from "../src/view/tokens/image";
@@ -11,9 +11,11 @@ import type { AudioExtras } from "../src/view/tokens/audio";
 import { domains, readBytes } from "./load";
 
 const byId = Object.fromEntries(domains.map((d) => [d.id, d]));
+const aims = (d: Domain) => d.examples.map((ex) => ex.others.map((o) => o.target));
 const bounds: Bounds = {
   examples: { audio: byId.audio.examples.length, image: byId.image.examples.length, text: byId.text.examples.length },
   tokens: { audio: byId.audio.n, image: byId.image.n, text: byId.text.n },
+  aims: { audio: aims(byId.audio), image: aims(byId.image), text: aims(byId.text) },
 };
 
 describe("URL hash", () => {
@@ -21,10 +23,12 @@ describe("URL hash", () => {
     for (const domain of ["audio", "image", "text"] as const) {
       for (const act of [1, 2, 3] as const) {
         for (let example = 0; example < bounds.examples[domain]; example++) {
-          for (const token of [null, 0, bounds.tokens[domain] - 1]) {
-            for (const mode of MODES) {
-              const s: State = { act, domain, example, token, mode };
-              expect(parseHash(formatHash(s), bounds)).toEqual(s);
+          for (const aim of [null, ...bounds.aims[domain][example]]) {
+            for (const token of [null, 0, bounds.tokens[domain] - 1]) {
+              for (const mode of MODES) {
+                const s: State = { act, domain, example, aim, token, mode };
+                expect(parseHash(formatHash(s), bounds)).toEqual(s);
+              }
             }
           }
         }
@@ -33,8 +37,16 @@ describe("URL hash", () => {
   });
 
   it("numbers examples and tokens from 1, as on screen", () => {
-    expect(formatHash({ act: 2, domain: "audio", example: 3, token: 6, mode: "alone" })).toBe("#act2/audio/e4/t7");
-    expect(parseHash("#act2/audio/e4/t7", bounds)).toEqual({ act: 2, domain: "audio", example: 3, token: 6, mode: "alone" });
+    expect(formatHash({ act: 2, domain: "audio", example: 3, aim: null, token: 6, mode: "alone" })).toBe("#act2/audio/e4/t7");
+    expect(parseHash("#act2/audio/e4/t7", bounds)).toEqual({ act: 2, domain: "audio", example: 3, aim: null, token: 6, mode: "alone" });
+  });
+
+  it("names a chosen target, and ignores one the example does not allow", () => {
+    expect(formatHash({ ...DEFAULT_STATE, domain: "text", example: 1, aim: 8 })).toBe("#act1/text/e2/target9");
+    expect(parseHash("#act1/text/target9/e2", bounds).aim).toBe(8); // in any order
+    expect(parseHash("#act1/text/e2/target2", bounds).aim).toBeNull(); // "gymnast" has one sense
+    expect(parseHash("#act1/text/e2/target12", bounds).aim).toBeNull(); // its own target
+    expect(parseHash("#act1/image/e1/target5", bounds).aim).toBeNull();
   });
 
   it("reads the parts after the domain by their form, so any may be left out", () => {
@@ -56,22 +68,27 @@ describe("URL hash", () => {
 });
 
 describe("state rules", () => {
-  const s: State = { act: 2, domain: "audio", example: 3, token: 5, mode: "local" };
+  const s: State = { act: 2, domain: "audio", example: 3, aim: 8, token: 5, mode: "local" };
 
   it("a new domain starts at its first example, on the target", () => {
-    expect(reduce(s, { domain: "image" })).toEqual({ act: 2, domain: "image", example: 0, token: null, mode: "local" });
+    expect(reduce(s, { domain: "image" })).toEqual({ act: 2, domain: "image", example: 0, aim: null, token: null, mode: "local" });
   });
 
   it("a new example starts on its target; the act is kept", () => {
-    expect(reduce(s, { example: 4 })).toEqual({ act: 2, domain: "audio", example: 4, token: null, mode: "local" });
+    expect(reduce(s, { example: 4 })).toEqual({ act: 2, domain: "audio", example: 4, aim: null, token: null, mode: "local" });
   });
 
-  it("switching act keeps domain, example and token", () => {
+  it("a newly chosen target is selected; selecting a token keeps the target", () => {
+    expect(reduce(s, { aim: null })).toEqual({ ...s, aim: null, token: null });
+    expect(reduce(s, { token: 2 })).toEqual({ ...s, token: 2 });
+  });
+
+  it("switching act keeps domain, example, target and token", () => {
     expect(reduce(s, { act: 3 })).toEqual({ ...s, act: 3 });
   });
 
   it("a full state (from a hash) is taken as given", () => {
-    const t: State = { act: 1, domain: "text", example: 2, token: 4, mode: "uniform" };
+    const t: State = { act: 1, domain: "text", example: 1, aim: 8, token: 4, mode: "uniform" };
     expect(reduce(s, t)).toEqual(t);
   });
 

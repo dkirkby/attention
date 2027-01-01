@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { pipeline } from "../src/model/act2";
 import { loss, params, pretrained, random, scaleMatrix, takeStep, type Weights } from "../src/model/act3";
 import { argmax, evidenceWeight, targetContext, topTokens } from "../src/model/context";
+import { currentExample } from "../src/model/target";
 import { DK_STOPS, stressSummary } from "../src/model/stress";
 import type { Break, Domain, Mode } from "../src/model/types";
 import { formatHash, parseHash, type Bounds, type DomainId } from "../src/state";
@@ -18,7 +19,11 @@ const flat = guide.replace(/\s*\n>?\s*/g, " "); // line wrapping and quote marks
 const byId = Object.fromEntries(domains.map((d) => [d.id, d])) as Record<DomainId, Domain>;
 
 const count = (f: (d: Domain) => number) => Object.fromEntries(domains.map((d) => [d.id, f(d)])) as Record<DomainId, number>;
-const bounds: Bounds = { examples: count((d) => d.examples.length), tokens: count((d) => d.n) };
+const bounds: Bounds = {
+  examples: count((d) => d.examples.length),
+  tokens: count((d) => d.n),
+  aims: Object.fromEntries(domains.map((d) => [d.id, d.examples.map((ex) => ex.others.map((o) => o.target))])) as Bounds["aims"],
+};
 
 /** Examples and tokens are numbered from 1, as in the guide. */
 const ex = (id: DomainId, e: number) => byId[id].examples[e - 1];
@@ -68,6 +73,15 @@ describe("WALKTHROUGH.md", () => {
     expect(pct(evidenceWeight(a, e) / (1 - a[11]))).toBe(83);
   });
 
+  it("describes the other target of audio example 1", () => {
+    const asked = currentExample(byId.audio, { example: 0, aim: 10 });
+    expect(ex("audio", 1).others.map((o) => o.target)).toEqual([10]);
+    expect([asked.evidence, byId.audio.classes[asked.label]]).toEqual([[0], "flute"]);
+    const c = targetContext(byId.audio, "attention", asked);
+    expect(byId.audio.classes[c.pred]).toBe("flute");
+    expect(topTokens(c.alpha, 2).sort((a, b) => a - b)).toEqual([0, 10]);
+  });
+
   it("describes the text examples", () => {
     const words = (e: number) => ex("text", e).tokens;
     const target = (e: number) => [ex("text", e).target + 1, words(e)[ex("text", e).target], truth("text", e)];
@@ -79,7 +93,8 @@ describe("WALKTHROUGH.md", () => {
     expect([says("text", 2, "uniform"), says("text", 2, "local")]).toEqual(["nature", "nature"]);
     expect(pct(context("text", 2, "attention").alpha[1])).toBe(96);
 
-    // the same sentence, another target
+    // the same sentence, another target: the button's, and example 4's own
+    expect(ex("text", 2).others.map((o) => o.target + 1)).toEqual([9]);
     expect(words(4)).toEqual(words(2));
     expect(target(4)).toEqual([9, "ring", "money"]);
     expect(top(4, 2)).toEqual(["diamond", "jeweler"]);
@@ -219,7 +234,7 @@ describe("WALKTHROUGH.md", () => {
     for (const label of [
       "▶ Play clip", "▶ Play selected frame", "Uniform average", "Local window", "Attention", "Remove the softmax", "Remove ÷√dₖ",
       "Use K in place of V", "Divide the scores by √dₖ", "×0", "×2", "Restore", "Load pre-trained", "Load random (seed ", "Step", "Next example →",
-      "Shuffle tokens", "Reset",
+      "Shuffle tokens", "Reset", "Make this the target",
     ]) {
       expect(flat, `the guide names ${label}`).toContain(label);
       expect(source, `the page has ${label}`).toContain(label);

@@ -50,6 +50,7 @@ export function validateDomain(dom: Domain): string[] {
     if (ex.tokens.length !== n) e.push(`${ex.id}: ${ex.tokens.length} tokens`);
     if (!(ex.target >= 0 && ex.target < n)) e.push(`${ex.id}: target ${ex.target}`);
     if (!(ex.label >= 0 && ex.label < nClasses)) e.push(`${ex.id}: label ${ex.label}`);
+    if (!Array.isArray(ex.others)) e.push(`${ex.id}: no list of other targets`);
   }
   const B = dom.step.X.length;
   expectShape(e, "step.X", dom.step.X, [B, n, d]);

@@ -21,7 +21,7 @@ ambiguous words (text).
   tokens permutes α exactly.
 
 The URL hash holds the state, so a link reopens a view, for example
-`#act1/audio/e2/attention` or `#act2/text/e3/t5`. Examples and tokens count from 1.
+`#act1/audio/e2/attention`, `#act2/text/e3/t5`, or `#act1/text/e2/target9` for a chosen target. Examples and tokens count from 1.
 
 ## Commands
 
@@ -69,7 +69,7 @@ all three together. Matrices are row-major and use the `x @ W` convention.
 | `stage0` | Stage 0's mean ± spread over 3 seeds per mode, the margin, and `evidence`: per class, the share of test examples whose deciding tokens get more than half of the weight off the target |
 | `params.{alone,uniform,local,attention}` | `W_V` `[d][d_v]`, `readout` (`W1` `[d+d_v][hidden]`, `b1`, `W2` `[hidden][classes]`, `b2`); attention adds `W_Q`, `W_K` `[d][d_k]`; local adds `offset_logits` |
 | `random` | `seed` and a seeded random `W_Q`, `W_K`, `W_V` (Act 3's "Load random"; the readout is kept) |
-| `examples[]` | `id`, `X` `[n][d]`, `target`, `label`, `tokens` (labels), `evidence` (the deciding tokens), `payload`; image and audio add `token_kind`. Text's `payload.written` is true for the sentences written to be read and false for the one random sentence. The image's holds raw `pixels`, `sharp` (the same objects with no noise and a blur of half a pixel, for display only), `seeing` (the real blur's sigma in pixels), `stretch` and `patch` |
+| `examples[]` | `id`, `X` `[n][d]`, `target`, `label`, `tokens` (labels), `evidence` (the deciding tokens), `others` (the other tokens that could be the target, each with its own `target`, `label` and `evidence`; empty for image), `payload`; image and audio add `token_kind`. Text's `payload.written` is true for the sentences written to be read and false for the one random sentence. The image's holds raw `pixels`, `sharp` (the same objects with no noise and a blur of half a pixel, for display only), `seeing` (the real blur's sigma in pixels), `stretch` and `patch` |
 | `step` | a 256-example training batch (`X`, `t`, `y`) and the domain's three learning-rate stops `lr` |
 | `display` | image only: the asinh `stretch` |
 

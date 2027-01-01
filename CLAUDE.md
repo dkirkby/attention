@@ -108,6 +108,10 @@ together.
   `--score-neg`), with a key beside it.
 - **d_k = d_v = 2**, so the Q/K and V planes are exact, not projections. Don't add a
   projection step.
+- **The target can be changed** to another token the generator would have allowed (`others` in the
+  snapshot). Views must read the example through `currentExample` (`model/target.ts`), never
+  `dom.examples[...]`, or they answer about the wrong token. `aim` is in the hash as `/target9`,
+  and resets with the example.
 - **Act 2's query is always the target's**, because the prediction is the target's. The
   selected token is the key being inspected. The dragged score and the break toggle are
   view state, not in the hash.

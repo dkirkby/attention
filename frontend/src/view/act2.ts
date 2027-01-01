@@ -11,7 +11,7 @@
 // "break the math" toggle at a time recomputes every card and the prediction,
 // and the banner strikes out the broken term. The dragged score and the
 // toggles are view state, not in the URL; the drag resets when the domain,
-// example or selected key changes. Every number is computed here or in
+// example, target or selected key changes. Every number is computed here or in
 // model/; none is written into this file.
 
 import katex from "katex";
@@ -20,6 +20,7 @@ import { pipeline, type PipelineTrace, type ScoreOverride } from "../model/act2"
 import { argmax, topTokens } from "../model/context";
 import { softmax } from "../model/linalg";
 import { DK_STOPS, STRESS_TOKENS, STRESS_TRIALS, stressSummary, type StressSummary } from "../model/stress";
+import { currentExample } from "../model/target";
 import type { Break, Domain, Example, Vector } from "../model/types";
 import type { State, Store } from "../state";
 import { fmt, h, s, sub } from "./dom";
@@ -81,7 +82,7 @@ function norm(v: Vector): number {
 
 export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<string, Domain>, stream: Stream): void {
   const dom = (st: State) => domains.get(st.domain)!;
-  const example = (st: State) => dom(st).examples[st.example];
+  const example = (st: State) => currentExample(dom(st), st);
   const keyOf = (st: State) => st.token ?? example(st).target;
 
   let brk: Break | null = null;
@@ -625,7 +626,7 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
 
   let shownStress = false;
   store.subscribe((st, prev) => {
-    if (st.domain !== prev.domain || st.example !== prev.example) drag = null;
+    if (st.domain !== prev.domain || st.example !== prev.example || st.aim !== prev.aim) drag = null;
     render();
     if (st.act === 2 && !shownStress) {
       renderStress();

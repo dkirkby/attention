@@ -101,6 +101,18 @@ def test_committed_snapshot_shape():
             assert np.array(ex["X"]).shape == (dom["n"], dom["d"])
             assert len(ex["tokens"]) == dom["n"] and ex["evidence"]
             assert ex["target"] not in ex["evidence"]
+            if did == "text":  # the page says so when a sentence has no other target
+                assert len(ex["others"]) == sum(w in text.AMBIGUOUS for w in ex["tokens"]) - 1
+            # the other possible targets, checked against what the tokens say they hold
+            for o in ex["others"]:
+                j, answer = o["target"], dom["classes"][o["label"]]
+                assert j != ex["target"] and j not in o["evidence"] and o["evidence"]
+                if did == "audio":
+                    pitch = ex["token_kind"][j].removeprefix("echo of ")
+                    assert f"{answer} {pitch}" in ex["token_kind"][o["evidence"][0]].split(" + ")
+                else:
+                    cues = text.CUES[ex["tokens"][j]][o["label"]]
+                    assert did == "text" and {ex["tokens"][k] for k in o["evidence"]} <= set(cues)
         assert np.array(dom["params"]["attention"]["W_Q"]).shape == (dom["d"], 2)
         # Stage 0's margins are what the snapshot claims, and they clear the bar.
         s0 = dom["stage0"]["modes"]

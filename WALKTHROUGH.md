@@ -35,7 +35,8 @@ light/dark theme toggle. Below it, the **domain strip** has three controls:
 - a one-line summary of the stream: how many tokens it has, the embedding size $d$,
   and which token is the *target*.
 
-The domain, the example and the selected token stay the same when you switch tabs.
+The domain, the example, the target and the selected token stay the same when you switch
+tabs.
 At the bottom of each Act, a **Next** button leads on to the following Act.
 The page address (the part after `#`) records them, so you can bookmark or share any
 view.
@@ -60,6 +61,14 @@ The echo comes ten frames (two seconds) after its note, as if from a distant wal
 in frame 1 echoes ten frames later too, in frame 11. Every echo in a clip has the same
 delay, and other clips have other delays. The last three notes come too late for their
 echoes to fit in this clip.
+
+**Changing the target.** Clicking a token *selects* it, so you can inspect it. The target stays
+where it is, marked with a dashed box. Some examples have another token the models could be asked
+about: a frame that holds one echo and nothing else, or a second ambiguous word. Select one and
+press **Make this the target** under the embedding bars. Here frame 11 is such a token:
+<https://dkirkby.github.io/attention/#act1/audio/e1/target11>. Now the
+question is which instrument played the A#4 in frame 1. The line under the button says which tokens
+can be the target. A sky image has only one.
 
 ### Tokens become vectors
 
@@ -184,11 +193,11 @@ Step through the four cards:
 - **Local** says *nature* too. *Gymnast* is ten words back, far outside its window.
 - **Attention** puts about 96% of its weight on *gymnast*.
 
-**The same sentence, another target.** Now open example 4:
-<https://dkirkby.github.io/attention/#act1/text/e4/attention>. The words are the same, but the
-target is *ring* (word 9). Its weight goes to *diamond* and *jeweler*, about half each,
+**The same sentence, another target.** Now click *ring* (word 9) and press **Make this the
+target**: <https://dkirkby.github.io/attention/#act1/text/e2/target9/attention>. The words and
+their vectors are the same, but now the question is about *ring*. Its weight goes to *diamond* and *jeweler*, about half each,
 and the sense is money. One sentence, two targets, two different sets of weights: each
-word asks its own question.
+word asks its own question. (Example 4 opens on this same pair.)
 
 **The same word, another sentence.** In example 3 the target is *bar* again:
 <https://dkirkby.github.io/attention/#act1/text/e3/attention>. Its vector $X$ is the same as in

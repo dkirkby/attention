@@ -40,13 +40,18 @@ export interface AttentionWeights {
   W_V: Matrix;
 }
 
-export interface Example {
-  id: string;
-  X: Matrix; // [n][d]
+/** One question about an example: classify this token. */
+export interface Target {
   target: number;
   label: number;
-  tokens: string[];
   evidence: number[]; // where the deciding context is (for display after the fact)
+}
+
+export interface Example extends Target {
+  id: string;
+  X: Matrix; // [n][d]
+  tokens: string[];
+  others: Target[]; // the other tokens that could be the target (see model/target.ts)
   token_kind?: string[]; // image and audio: what each token holds ("star", "clarinet F4", "echo of F4")
   payload?: Record<string, unknown>; // text: { written }, false for the one random sentence
 }

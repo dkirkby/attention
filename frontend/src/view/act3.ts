@@ -31,6 +31,7 @@ import {
 } from "../model/act3";
 import { attentionTrace, type AttentionTrace } from "../model/attention";
 import { argmax, topTokens } from "../model/context";
+import { currentExample } from "../model/target";
 import type { Domain, Example, Matrix, Vector } from "../model/types";
 import { DOMAIN_IDS, type Cause, type State, type Store } from "../state";
 import { fmt, h, s, sub } from "./dom";
@@ -65,7 +66,7 @@ const tiny = (x: number) => (x === 0 ? "exactly 0" : x.toExponential(0));
 
 export function mountAct3(bodies: HTMLElement[], store: Store, domains: Map<string, Domain>, stream: Stream): void {
   const dom = (st: State) => domains.get(st.domain)!;
-  const example = (st: State) => dom(st).examples[st.example];
+  const example = (st: State) => currentExample(dom(st), st);
 
   const weights = new Map<string, Weights>();
   const W = (d: Domain) => {
@@ -536,6 +537,7 @@ export function mountAct3(bodies: HTMLElement[], store: Store, domains: Map<stri
       shuffleSeed = 0;
       stepReport = null;
     }
+    if (st.aim !== prev.aim) shuffleSeed = 0;
     if (st.domain !== prev.domain) {
       lastCell = null;
       selCell = { m: "W_Q", i: 0, j: 0 };

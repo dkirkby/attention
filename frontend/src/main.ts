@@ -17,9 +17,9 @@ const root = document.getElementById("app")!;
 loadSnapshot()
   .then(({ domains }) => {
     const byId = new Map<string, Domain>(domains.map((d) => [d.id, d]));
-    const per = (f: (d: Domain) => number) =>
-      Object.fromEntries(DOMAIN_IDS.map((id) => [id, f(byId.get(id)!)])) as Record<DomainId, number>;
-    const bounds: Bounds = { examples: per((d) => d.examples.length), tokens: per((d) => d.n) };
+    const per = <T>(f: (d: Domain) => T) =>
+      Object.fromEntries(DOMAIN_IDS.map((id) => [id, f(byId.get(id)!)])) as Record<DomainId, T>;
+    const bounds: Bounds = { examples: per((d) => d.examples.length), tokens: per((d) => d.n), aims: per((d) => d.examples.map((ex) => ex.others.map((o) => o.target))) };
 
     const store = new Store(parseHash(location.hash, bounds));
     const shell = buildShell(store, byId);

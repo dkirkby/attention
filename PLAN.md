@@ -408,10 +408,10 @@ Commits only when the user asks.
 - **Stage 8 — changes that follow the Tokens Explorer's review.** Readable text examples,
   a perfect-seeing view of the sky, a link back to that tool, and a test of the
   walkthrough's claims (`notes/stage8.md`).
-- **Stage 9 — changes from the instructor's review, in progress.** Group 1, display and prose
-  fixes, is done: signed colors for the score matrix, a brighter sky, steady toggles.
-  Group 2, one echo delay per clip with the audio models retrained, is done
-  (`notes/stage9.md`).
+- **Stage 9 — changes from the instructor's review. Done.** Group 1, display and prose
+  fixes: signed colors for the score matrix, a brighter sky, steady toggles.
+  Group 2: one echo delay per clip, with the audio models retrained. Group 3: another echo
+  or ambiguous word can be made the target (`notes/stage9.md`).
 
 ---
 

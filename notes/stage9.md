@@ -48,3 +48,20 @@ The gate, over three seeds:
 - **Act 3's ×0 step now uses example 4.** With W_Q = 0 the opening clip still comes out right, by
   luck.
 - The walkthrough asks why the model can't simply look back by the clip's delay.
+
+## Group 3: choosing the target
+
+Each example had one fixed target, and clicking a token only selected it; the page never said
+so. A selected token that could be the target now offers **Make this the target**, and a line
+under the embedding bars names the possible targets or says why there are no others.
+
+- **Which tokens.** Those the generator would have allowed, with a known class: in audio, another
+  frame that holds one echo and nothing else; in text, another ambiguous word whose cues name one
+  sense. `publish` writes them as `others`, each with its label and evidence. A sky field has one
+  faint compact source, so it has none.
+- **How many.** Audio: 10, in seven of the eight clips. Text: 6, in examples 2, 4 and 8. The
+  trained attention model classifies all 16 correctly.
+- **How it works.** `currentExample` returns the same example with the chosen target, answer and
+  evidence, so every view and every number follows without a special case. Nothing is retrained.
+- **In the address** as `/target9`, so a slide can link to it. A new example starts on its own target.
+- The walkthrough's "same sentence, another target" now uses the button.
