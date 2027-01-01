@@ -1,5 +1,9 @@
 # Attention Explorer
 
+> **This repository has moved and is archived.** The Attention Explorer now lives in
+> [dkirkby/transformer](https://github.com/dkirkby/transformer), and the live page is
+> <https://dkirkby.github.io/transformer/attention/>. What follows is kept as written.
+
 An interactive explorer of self-attention for UCI's *Neural Networks and Deep Learning*
 course (Unit 4): <https://dkirkby.github.io/attention/>. `PLAN.md` is the design;
 `notes/stageN.md` record what each stage measured and where it changed the plan.
