@@ -104,7 +104,8 @@ and every change made to a generator, with its reason.
   of widely varying brightness are what defeat a uniform average: without them, the one
   bright star dominates the image's mean and an average reads the seeing off it.
 - Token features are **asinh(pixels / 10)**, the stretch astronomers display images
-  with; the browser draws the same stretch on a canvas with the patch grid overlaid.
+  with; the browser draws the pixels on a canvas with the patch grid overlaid, at a
+  stronger stretch (3) so that galaxies show.
 - The aerial/satellite fallback was not needed.
 
 ### Text (synthetic): which sense of an ambiguous word?
@@ -407,6 +408,9 @@ Commits only when the user asks.
 - **Stage 8 — changes that follow the Tokens Explorer's review.** Readable text examples,
   a perfect-seeing view of the sky, a link back to that tool, and a test of the
   walkthrough's claims (`notes/stage8.md`).
+- **Stage 9 — changes from the instructor's review, in progress.** Group 1, display and prose
+  fixes, is done: signed colors for the score matrix, a brighter sky, steady toggles
+  (`notes/stage9.md`).
 
 ---
 

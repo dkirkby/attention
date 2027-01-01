@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { envelope, parseWav } from "../src/model/wav";
 import { MODES } from "../src/model/types";
 import { DEFAULT_STATE, formatHash, parseHash, reduce, Store, type Bounds, type State } from "../src/state";
-import { grayLevels, type ImageExtras } from "../src/view/tokens/image";
+import { arcOpacity } from "../src/view/stream";
+import { grayLevels, whiteLevel, type ImageExtras } from "../src/view/tokens/image";
 import type { AudioExtras } from "../src/view/tokens/audio";
 import { domains, readBytes } from "./load";
 
@@ -118,7 +119,7 @@ describe("sky field display", () => {
   it("uses the full gray range and keeps the pixel order", () => {
     for (const ex of byId.image.examples) {
       const pay = ex.payload as unknown as ImageExtras;
-      const g = grayLevels(pay.pixels, pay.stretch);
+      const g = grayLevels(pay.pixels, whiteLevel(pay.pixels, ex.token_kind!));
       expect(g.length).toBe(pay.pixels.length * pay.pixels[0].length);
       expect(Math.max(...g)).toBe(255);
       // monotone: a brighter pixel is never drawn darker
@@ -126,5 +127,24 @@ describe("sky field display", () => {
       const order = flat.map((_, i) => i).sort((a, b) => flat[a] - flat[b]);
       for (let i = 1; i < order.length; i++) expect(g[order[i]]).toBeGreaterThanOrEqual(g[order[i - 1]]);
     }
+  });
+
+  it("does not let a cosmic ray set the white level", () => {
+    for (const ex of byId.image.examples) {
+      const pay = ex.payload as unknown as ImageExtras;
+      const kinds = ex.token_kind!;
+      const brightest = Math.max(...pay.pixels.flatMap((row, y) => row.filter((_, x) => kinds[4 * Math.floor(y / 8) + Math.floor(x / 8)] !== "cosmic ray")));
+      expect(whiteLevel(pay.pixels, kinds)).toBe(brightest);
+    }
+  });
+});
+
+describe("arcs", () => {
+  it("fade with the weight itself, so a uniform average looks fainter than attention", () => {
+    expect(arcOpacity(1 / 16)).toBeLessThan(0.35);
+    expect(arcOpacity(0.44)).toBeGreaterThan(0.85);
+    expect(arcOpacity(1)).toBe(1);
+    expect(arcOpacity(1 / 16, true)).toBeLessThan(0.6);
+    expect(arcOpacity(1, true)).toBe(1);
   });
 });

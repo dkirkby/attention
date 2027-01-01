@@ -112,14 +112,19 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
     });
     return { b, btn };
   });
-  const breakNote = h("p", { class: "break-note" });
+  // Every note is laid out in the same place and only one is visible, so the banner keeps
+  // its height, and the buttons their place, whichever toggle is on.
+  const breakNotes = ([null, ...Object.keys(BREAK_LABEL)] as (Break | null)[]).map((b) => ({
+    b,
+    el: h("p", { class: "break-note" }, b ? BREAK_WHAT[b] : "Each toggle removes one piece of the formula and recomputes every card below."),
+  }));
   const banner = h(
     "article",
     { class: "panel panel-banner" },
     equation,
     chips,
     h("div", { class: "break-row" }, h("span", { class: "break-label" }, "Break the math:"), ...breakButtons.map((x) => x.btn)),
-    breakNote,
+    h("div", { class: "break-notes" }, ...breakNotes.map((x) => x.el)),
   );
   grid.insertBefore(banner, cards[0]);
 
@@ -186,6 +191,9 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
   const compass = s("svg", { class: "compass", viewBox: "0 0 260 230", role: "img" });
   const matchText = h("p", { class: "card-text" });
   const heat = s("svg", { class: "heat", role: "img" });
+  const heatLo = h("span", {});
+  const heatHi = h("span", {});
+  const heatKey = h("div", { class: "heat-key" }, heatLo, h("span", { class: "heat-ramp", "aria-hidden": "true" }), heatHi);
   const heatNote = h("p", { class: "card-note" });
   bodies[1].append(
     h("p", { class: "card-lede" }, "The target's query q and every key k, in the plane (exact: dₖ = 2). Click a key."),
@@ -193,6 +201,7 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
     matchText,
     h("h3", {}, "Every query against every key: S = Q Kᵀ"),
     heat,
+    heatKey,
     heatNote,
   );
 
@@ -354,13 +363,8 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
     heat.setAttribute("viewBox", `0 0 ${W} ${W}`);
     heat.style.maxWidth = `${W}px`;
     const peak = Math.max(...S.flat().map(Math.abs)) || 1;
-    // Scores are not yet weights, so they take no role hue: neutral ink, hatched when negative.
+    // Scores are not yet weights, so they take no role hue: a diverging pair of their own.
     heat.replaceChildren(
-      s(
-        "defs",
-        {},
-        s("pattern", { id: "a2-s-hatch", width: 4, height: 4, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, s("rect", { width: 2, height: 4, class: "fill-ink" })),
-      ),
       s("text", { x: off + (n * c) / 2, y: 10, class: "axis-label", "text-anchor": "middle" }, "keys →"),
       s("text", { x: 10, y: off + (n * c) / 2, class: "axis-label", "text-anchor": "middle", transform: `rotate(-90 10 ${off + (n * c) / 2})` }, "queries →"),
     );
@@ -369,7 +373,7 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
         const v = S[a][b];
         const cell = s(
           "rect",
-          { x: off + b * c, y: off + a * c, width: c - 1, height: c - 1, class: "cell", fill: v >= 0 ? "var(--ink-dim)" : "url(#a2-s-hatch)", style: `opacity:${(0.08 + 0.92 * (Math.abs(v) / peak)).toFixed(3)}` },
+          { x: off + b * c, y: off + a * c, width: c - 1, height: c - 1, class: "cell", style: `fill:color-mix(in oklab, var(${v >= 0 ? "--score-pos" : "--score-neg"}) ${((100 * Math.abs(v)) / peak).toFixed(1)}%, var(--score-zero))` },
           s("title", {}, `query ${a + 1} · key ${b + 1} = ${fmt(v)}`),
         );
         cell.addEventListener("click", () => select(b));
@@ -381,7 +385,9 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
       s("rect", { x: off + j * c - 1, y: off - 1, width: c + 1, height: n * c + 1, class: "col-mark" }),
     );
     heat.setAttribute("aria-label", `Score matrix, ${n} by ${n}. The target's row is outlined; the selected key's column is marked.`);
-    heatNote.textContent = `Solid: positive, hatched: negative, stronger for larger. The target's row (query ${t + 1}) is outlined in ink; the selected key's column with a dashed line. Hover a cell for its value.`;
+    heatLo.textContent = fmt(-peak, 1);
+    heatHi.textContent = fmt(peak, 1);
+    heatNote.textContent = `Blue: positive, brown: negative, stronger farther from zero. The target's row (query ${t + 1}) is outlined in ink; the selected key's column with a dashed line. Hover a cell for its value.`;
   }
 
   function renderScale(d: Domain, ex: Example, p: PipelineTrace): void {
@@ -607,7 +613,7 @@ export function mountAct2(bodies: HTMLElement[], store: Store, domains: Map<stri
     katex.render(equationTex(brk), equation, KATEX_OPTS);
     equation.setAttribute("aria-label", "Attention of Q, K, V equals softmax of Q K transpose over root d k, times V" + (brk ? `, with ${BREAK_LABEL[brk].toLowerCase()}` : ""));
     for (const { b, btn } of breakButtons) btn.setAttribute("aria-pressed", String(brk === b));
-    breakNote.textContent = brk ? BREAK_WHAT[brk] : "Each toggle removes one piece of the formula and recomputes every card below.";
+    for (const { b, el } of breakNotes) el.classList.toggle("is-shown", b === brk);
     banner.classList.toggle("is-broken", brk !== null);
 
     renderMatch(d, ex, p, j);

@@ -41,6 +41,11 @@ describe("WALKTHROUGH.md", () => {
     for (const link of links) expect(formatHash(parseHash(link, bounds)), link).toBe(link);
   });
 
+  it("uses no TeX spacing that GitHub mangles", () => {
+    // GitHub's Markdown drops the backslash of \, \! \; and \: before the math is typeset
+    expect(guide.match(/\\[,!;:]/g)).toBeNull();
+  });
+
   it("describes audio example 1", () => {
     const e = ex("audio", 1);
     expect([e.target + 1, e.evidence.map((j) => j + 1)]).toEqual([5, [2]]);

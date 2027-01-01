@@ -83,7 +83,7 @@ trained separately to do its best on the same task. They differ only in the
 **weights** $\alpha$ that say how much each token contributes to the target's
 context:
 
-$$z_t = \sum_j \alpha_{tj}\, v_j$$
+$$z_t = \sum_j \alpha_{tj} v_j$$
 
 Then a small classifier reads the target's own vector together with $z_t$.
 
@@ -106,7 +106,7 @@ the F4.
 
 Click **Uniform average**: <https://dkirkby.github.io/attention/#act1/audio/e1/uniform>
 
-Arcs now link every frame to the target with equal weight, $1/16$. The prediction is
+Faint arcs now link every frame to the target with equal weight, $1/16$. The prediction is
 still wrong (clarinet). The clip holds two clarinet notes and only one flute note, so
 an average of every note's timbre points the wrong way.
 
@@ -251,7 +251,7 @@ Open <https://dkirkby.github.io/attention/#act2/text/e2>
 
 The token stream now sits beside the **equation banner**:
 
-$$\mathrm{Attention}(Q,K,V) = \mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V$$
+$$\mathrm{Attention}(Q,K,V) = \mathrm{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V$$
 
 Below the equation are five labelled chips:
 
@@ -279,7 +279,7 @@ target's query, $q_{12}$ (*bar*). The teal arrows are the keys of all 12 words.
 
 The **score** of a key is its dot product with the query:
 
-$$q \cdot k = |q|\,|k|\cos\theta$$
+$$q \cdot k = |q| |k| \cos\theta$$
 
 A key that points the same way as the query, and is long, scores high. A key at right
 angles scores zero, and one pointing away scores negative. The dashed line drops the
@@ -291,7 +291,7 @@ sentence under the compass gives each key's numbers. Then open the key of *gymna
 the keys.
 
 The heatmap below is the whole **score matrix** $S = QK^\top$: every query against
-every key. Act 2 uses one row of it, the target's, which is outlined. The selected
+every key. Blue scores are positive and brown ones negative. Act 2 uses one row of it, the target's, which is outlined. The selected
 key's column is dashed.
 
 > **Ask yourself:** the query and the keys are computed from the same embeddings.
@@ -351,7 +351,7 @@ context comes from. That is exactly the lever $W_Q$ and $W_K$ learn to set.
 Each token's **value** $v_j$ is a 2-D point in the plane ($d_v = 2$). The output is
 their weighted sum:
 
-$$z_{12} = \sum_j \alpha_{12,j}\, v_j$$
+$$z_{12} = \sum_j \alpha_{12,j} v_j$$
 
 Because the weights are positive and sum to 1, $z$ is the **centre of mass** of the
 value dots, each weighted by its α. The sentence below the plane writes out the
@@ -387,7 +387,7 @@ carry the information the classifier needs, here timbre. The key of a flute note
 
 ### What Act 2 established
 
-$$\underbrace{q_t\cdot k_j}_{\text{match}}\;\xrightarrow{\div\sqrt{d_k}}\;\text{scores}\;\xrightarrow{\text{softmax}}\;\underbrace{\alpha_{tj}}_{\text{Act 1's weights}}\;\xrightarrow{\;\sum_j \alpha_{tj} v_j\;}\;z_t\;\to\;\text{prediction}$$
+$$\underbrace{q_t\cdot k_j}_{\text{match}} \xrightarrow{\div\sqrt{d_k}} \text{scores} \xrightarrow{\text{softmax}} \underbrace{\alpha_{tj}}_{\text{Act 1's weights}} \xrightarrow{\sum_j \alpha_{tj} v_j} z_t \to \text{prediction}$$
 
 **The bridge to Act 3:** every arrow above is fixed arithmetic. The only things that
 could have been learned are where $q$, $k$ and $v$ come from.
@@ -463,7 +463,7 @@ is confidently wrong.
 Choose a learning rate $\eta$ and press **Step**. Each press is one full gradient step
 on $W_Q, W_K, W_V$, with the classifier held fixed:
 
-$$W \leftarrow W - \eta\,\nabla_W L$$
+$$W \leftarrow W - \eta \nabla_W L$$
 
 The panel shows the batch loss before and after. Try this:
 

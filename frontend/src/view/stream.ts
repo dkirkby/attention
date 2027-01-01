@@ -13,7 +13,7 @@ import type { Act, Cause, State, Store } from "../state";
 import { h, s, fmt } from "./dom";
 import { audioBackdrop, loadPcm, Player, wavePath, WAVE_H, WAVE_W, type AudioExtras } from "./tokens/audio";
 import { tokensUrl } from "./shell";
-import { drawField, imageBackdrop, objectLabels, patchCanvas, TRUTH_LABEL, truthNote, type ImageExtras } from "./tokens/image";
+import { drawField, imageBackdrop, objectLabels, patchCanvas, STRETCH_NOTE, TRUTH_LABEL, truthNote, type ImageExtras } from "./tokens/image";
 import { tokenLabel, tokenName, tokenNoun, tokenNouns } from "./tokens/names";
 
 const BARS_W = 640;
@@ -25,6 +25,14 @@ const ROW = 7; // vertical pitch of one component
 const SCALE_QUANTILE = 0.98;
 const PAD = 6;
 const ARC_MIN = 0.01; // weights below this draw no arc (they are still in the Act's numbers)
+
+/** An arc's opacity, by the weight itself and not its share of the largest one, so
+ *  equal small weights look faint beside one that decides. Solid from a half up. Over
+ *  the sky field the faintest need more, or they vanish against it. */
+export function arcOpacity(a: number, overImage = false): number {
+  const faintest = overImage ? 0.5 : 0.2;
+  return faintest + (1 - faintest) * Math.min(1, a / 0.5);
+}
 
 export type ArcSource = (st: State) => number[] | null;
 
@@ -107,8 +115,8 @@ export class Stream {
   private build(dom: Domain, ex: Example): void {
     this.view.replaceChildren();
     this.controls.replaceChildren();
-    this.note.textContent = dom.kind === "text" ? sentenceNote(dom, ex) : dom.kind === "image" ? truthNote(dom, ex) : "";
-    this.note.hidden = dom.kind !== "text"; // the image's note comes with its switch
+    this.note.textContent = dom.kind === "text" ? sentenceNote(dom, ex) : ""; // the image's note follows its switch
+    this.note.hidden = dom.kind === "audio";
     this.origin.href = tokensUrl(dom.id);
     this.buttons = [];
     this.canvas = null;
@@ -124,8 +132,9 @@ export class Stream {
       let on = false;
       const show = () => {
         truth.setAttribute("aria-pressed", String(on));
-        labels.hidden = this.note.hidden = !on;
-        drawField(canvas, on ? pay.sharp : pay.pixels, pay.stretch);
+        labels.hidden = !on;
+        this.note.textContent = on ? truthNote(dom, ex) : STRETCH_NOTE;
+        drawField(canvas, on ? pay.sharp : pay.pixels, ex.token_kind!);
       };
       truth.addEventListener("click", () => {
         on = !on;
@@ -223,7 +232,7 @@ export class Stream {
     const d = dom.d;
     const pitch = BARS_W / n;
     const colH = d * ROW + 2 * PAD;
-    const H = colH + 18;
+    const H = colH + 23; // room for the label and its subscript
     const m = this.scale(dom);
     this.bars.replaceChildren();
     this.bars.setAttribute("viewBox", `0 0 ${BARS_W} ${H}`);
@@ -281,9 +290,12 @@ export class Stream {
 
   private drawArcs(): void {
     const st = this.store.get();
-    const alpha = this.arcSources.get(st.act)?.(st) ?? null;
+    const source = this.arcSources.get(st.act);
+    const alpha = source?.(st) ?? null;
     this.arcs.replaceChildren();
-    this.view.classList.toggle("has-arcs", alpha !== null);
+    // The arcs' space stays when an Act has none to draw for now (Act 2 without the
+    // softmax): otherwise the page below jumps, and the toggle with it.
+    this.view.classList.toggle("has-arcs", source !== undefined);
     if (!alpha || !this.buttons.length) return;
     const box = this.view.getBoundingClientRect();
     if (!box.width) return; // hidden: the ResizeObserver redraws once shown
@@ -297,12 +309,12 @@ export class Stream {
       return { x: r.left - box.left + r.width / 2, y: seq ? r.top - box.top : r.top - box.top + r.height / 2 };
     });
     const t = ex.target;
-    const peak = Math.max(...alpha);
     const order = alpha.map((_, j) => j).sort((i, j) => alpha[i] - alpha[j]);
     for (const j of order) {
       const a = alpha[j];
       if (a < ARC_MIN) continue;
-      const style = `stroke-width:${(1 + 8 * a).toFixed(2)};opacity:${(0.35 + 0.65 * (a / peak)).toFixed(3)}`;
+      const opacity = arcOpacity(a, !seq).toFixed(3);
+      const style = `stroke-width:${(1 + 8 * a).toFixed(2)};opacity:${opacity}`;
       if (j === t) {
         this.arcs.append(s("circle", { class: "arc arc-self", cx: at[t].x, cy: at[t].y, r: seq ? 9 : 12, style }));
         continue;
@@ -323,7 +335,7 @@ export class Stream {
         cy = (p.y + q.y) / 2 + (dx / dist) * bow;
       }
       this.arcs.append(s("path", { class: "arc", d: `M${p.x.toFixed(1)} ${p.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${q.x.toFixed(1)} ${q.y.toFixed(1)}`, style }));
-      this.arcs.append(s("circle", { class: "arc-dot", cx: p.x, cy: p.y, r: (2.5 + 3 * a).toFixed(2), style: `opacity:${(0.35 + 0.65 * (a / peak)).toFixed(3)}` }));
+      this.arcs.append(s("circle", { class: "arc-dot", cx: p.x, cy: p.y, r: (2.5 + 3 * a).toFixed(2), style: `opacity:${opacity}` }));
     }
   }
 

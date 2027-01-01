@@ -104,7 +104,8 @@ together.
   both themes (`notes/stage2.md`). Amber means only V. **Selection is a neutral glow**,
   never a hue. K and V marks carry a label or value, because they sit below 3:1 contrast
   in light mode. Negative weights are hatched, not a second hue. The score matrix S takes
-  no role hue (neutral ink, hatched when negative): it is not yet α.
+  no role hue, because it is not yet α: a diverging blue/brown pair of its own (`--score-pos`,
+  `--score-neg`), with a key beside it.
 - **d_k = d_v = 2**, so the Q/K and V planes are exact, not projections. Don't add a
   projection step.
 - **Act 2's query is always the target's**, because the prediction is the target's. The
@@ -120,6 +121,10 @@ together.
   target only. The models are trained and tested on the random sentences, and the page says
   so. Neighbouring examples must not share a sentence: Act 3's "Next example" claims that
   X, Q, K and V all change.
+- **The sky's display stretch is stronger than the features'** (asinh at 3, not 10), and white is
+  the brightest pixel outside the cosmic rays. The page says so.
+- **An arc's opacity is the weight itself**, never its share of the largest weight.
+- **No `\,` `\!` `\;` or `\:` in `WALKTHROUGH.md`'s math:** GitHub drops the backslash.
 - **The sky's sharp view is for display only** and gives away the answer: it starts off, and
   goes off at every new example. No number is computed from it.
 - **`WALKTHROUGH.md` quotes examples and numbers** from the current snapshot, and

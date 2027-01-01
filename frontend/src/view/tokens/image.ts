@@ -1,6 +1,6 @@
 // The sky image: the 32×32 field drawn on a canvas, with the 4×4 patches as
-// buttons over it. The display uses the same asinh stretch the features do,
-// so what the class sees is what the model's tokens were computed from.
+// buttons over it. The display uses an asinh stretch, as the features do, but
+// a stronger one, so that galaxies show beside the much brighter stars.
 
 import type { Domain, Example } from "../../model/types";
 import { h } from "../dom";
@@ -12,26 +12,45 @@ export interface ImageExtras {
   /** The same objects with no noise and almost no blur. The models never see it. */
   sharp: number[][];
   seeing: number; // the blur's sigma in this field, in pixels
-  stretch: number;
+  stretch: number; // the features' own stretch, not the display's
   patch: number;
 }
 
-/** Gray levels 0..255 for the field: asinh stretch, black at −2σ of the noise. */
-export function grayLevels(px: number[][], stretch: number): Uint8ClampedArray {
-  const vals = px.flat().map((p) => Math.asinh(p / stretch));
-  const lo = Math.asinh(-2 / stretch);
-  const hi = Math.max(...vals);
+/** The display's asinh stretch; the features' is 10, which leaves most galaxies nearly black. */
+const DISPLAY_STRETCH = 3;
+
+export const STRETCH_NOTE = "Brightness is stretched so that faint galaxies show beside bright stars. The model's tokens use a gentler stretch.";
+
+/** The brightest pixel of any patch but the cosmic rays', which would otherwise set white
+ *  for the whole field and leave everything else dark. */
+export function whiteLevel(px: number[][], kinds: string[]): number {
+  const side = Math.sqrt(kinds.length);
+  const p = px.length / side;
+  let top = 0;
+  px.forEach((row, y) =>
+    row.forEach((v, x) => {
+      if (kinds[Math.floor(y / p) * side + Math.floor(x / p)] !== "cosmic ray") top = Math.max(top, v);
+    }),
+  );
+  return top;
+}
+
+/** Gray levels 0..255 for the field: asinh stretch, black at −2σ of the noise, white at `white`. */
+export function grayLevels(px: number[][], white: number): Uint8ClampedArray {
+  const vals = px.flat().map((p) => Math.asinh(p / DISPLAY_STRETCH));
+  const lo = Math.asinh(-2 / DISPLAY_STRETCH);
+  const hi = Math.asinh(white / DISPLAY_STRETCH);
   return Uint8ClampedArray.from(vals, (v) => (255 * (v - lo)) / (hi - lo));
 }
 
-export function drawField(canvas: HTMLCanvasElement, pixels: number[][], stretch: number): void {
+export function drawField(canvas: HTMLCanvasElement, pixels: number[][], kinds: string[]): void {
   const rows = pixels.length;
   const cols = pixels[0].length;
   canvas.width = cols;
   canvas.height = rows;
   const ctx = canvas.getContext("2d")!;
   const img = ctx.createImageData(cols, rows);
-  const g = grayLevels(pixels, stretch);
+  const g = grayLevels(pixels, whiteLevel(pixels, kinds));
   for (let i = 0; i < g.length; i++) {
     img.data[4 * i] = img.data[4 * i + 1] = img.data[4 * i + 2] = g[i];
     img.data[4 * i + 3] = 255;

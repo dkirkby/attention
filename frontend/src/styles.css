@@ -20,6 +20,9 @@
   --k: #00b0a8;
   --v: #f2a600;
   --alpha: #6a4ce2;
+  --score-pos: #0b78c2; /* the score matrix only: not yet a weight, so no role hue */
+  --score-neg: #94562a;
+  --score-zero: var(--surface-3);
   --glow: oklch(22% 0.02 250);
   --glow-soft: oklch(22% 0.02 250 / 0.28);
 }
@@ -37,6 +40,8 @@
     --k: #00a8a0;
     --v: #d28e05;
     --alpha: #9887ef;
+    --score-pos: #2f86d1;
+    --score-neg: #a8612a;
     --glow: #ffffff;
     --glow-soft: rgb(255 255 255 / 0.35);
   }
@@ -54,6 +59,8 @@
   --k: #00a8a0;
   --v: #d28e05;
   --alpha: #9887ef;
+  --score-pos: #2f86d1;
+  --score-neg: #a8612a;
   --glow: #ffffff;
   --glow-soft: rgb(255 255 255 / 0.35);
 }
@@ -325,7 +332,7 @@ a.next-act { color: var(--ink); }
 
 .panels-act2 .panel-banner { grid-column: 3 / -1; align-self: stretch; }
 .panel-banner { display: grid; gap: 12px; justify-items: center; align-content: center; text-align: center; }
-.equation { font-size: 1.55rem; min-height: 3.2em; }
+.equation { font-size: 1.55rem; min-height: 3.8em; } /* room for two lines, so a toggle never moves the buttons */
 .equation .katex-display { margin: 0.2em 0; }
 .equation [class*="term-"], .chip { border-radius: 6px; transition: background-color 0.12s, box-shadow 0.12s; }
 .equation .is-linked, .chip.is-linked { background: var(--surface-3); box-shadow: 0 0 0 2px var(--glow-soft); }
@@ -336,8 +343,10 @@ a.next-act { color: var(--ink); }
 .chip-gloss { color: var(--ink-dim); }
 .break-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
 .break-label { font-size: 0.85rem; font-weight: 600; margin-right: 4px; }
-.break-note { margin: 0; font-size: 0.82rem; color: var(--ink-dim); max-width: 60em; }
-.panel-banner.is-broken .break-note { color: var(--ink); font-weight: 600; }
+.break-notes { display: grid; justify-items: center; }
+.break-note { grid-area: 1 / 1; visibility: hidden; margin: 0; font-size: 0.82rem; color: var(--ink-dim); max-width: 60em; }
+.break-note.is-shown { visibility: visible; }
+.break-note:not(:first-child) { color: var(--ink); font-weight: 600; }
 
 .panels-act2 .panel { transition: box-shadow 0.12s, border-color 0.12s; }
 .panels-act2 .panel.is-linked { border-color: var(--glow); box-shadow: 0 0 0 1px var(--glow), 0 0 0 4px var(--glow-soft); }
@@ -369,7 +378,8 @@ svg.heat { display: block; width: 100%; height: auto; margin: 0 auto; }
 .tick.is-target { font-weight: 700; fill: var(--ink); }
 .value { font-size: 9px; fill: var(--ink); font-variant-numeric: tabular-nums; }
 .heat .cell { cursor: pointer; }
-.fill-ink { fill: var(--ink-dim); }
+.heat-key { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 6px 0; font-size: 0.72rem; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.heat-ramp { width: 120px; height: 9px; border-radius: 2px; background: linear-gradient(to right in oklab, var(--score-neg), var(--score-zero), var(--score-pos)); }
 .row-mark { fill: none; stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
 .col-mark { fill: none; stroke: var(--glow); stroke-width: 1.5; stroke-dasharray: 3 2; pointer-events: none; }
 
